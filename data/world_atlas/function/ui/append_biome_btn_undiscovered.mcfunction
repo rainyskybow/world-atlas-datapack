@@ -1,0 +1,5 @@
+# 未発見バイオームのインライン詳細ダイアログおよびボタン構築（名称・アイコンは伏せる）
+$data modify storage world_atlas:ui tmp_detail set value {type:"minecraft:multi_action",title:{text:"??? (未発見)",color:"gray",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:spyglass"},description:{contents:{text:"未発見のバイオーム",color:"gray"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: ??? (未発見)\n所属: $(dim_label)\nこのバイオームはまだサーバーの誰も発見していません。",color:"gray"}}],pause:false,after_action:"close",columns:2,actions:[{label:{text:"一覧へ戻る (再読込)",color:"white"},action:{type:"run_command",command:"trigger world_atlas set $(back_trigger)"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+data modify storage world_atlas:ui tmp_btn set value {label:{text:"??? [未発見]",color:"gray"},action:{type:"show_dialog",dialog:{}}}
+data modify storage world_atlas:ui tmp_btn.action.dialog set from storage world_atlas:ui tmp_detail
+data modify storage world_atlas:ui render.actions append from storage world_atlas:ui tmp_btn

@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/dim_overworld",
+  "display": {
+    "icon": {
+      "id": "minecraft:icicle"
+    },
+    "title": {
+      "text": "海洋・洞窟系 [26.2/26.4含む] (17種)"
+    },
+    "description": {
+      "text": "Overworld 海洋および地下洞窟バイオーム"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "always": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

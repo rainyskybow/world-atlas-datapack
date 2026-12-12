@@ -1,5 +1,7 @@
 # 永続ストレージ初期化（既存の発見記録は破壊しない）
-execute unless data storage world_atlas:state initialized run data modify storage world_atlas:state set value {initialized:1b,counts:{total:0,overworld:0,the_nether:0,the_end:0,dimensions:0},biomes:{},dimensions:{},dimension_list:[]}
+execute unless data storage world_atlas:state initialized run data modify storage world_atlas:state set value {initialized:1b,sync_version:1,counts:{total:0,overworld:0,the_nether:0,the_end:0,dimensions:0},biomes:{},dimensions:{},dimension_list:[]}
+execute unless data storage world_atlas:state sync_version run data modify storage world_atlas:state sync_version set value 1
+execute store result score #server_ver world_atlas.tmp run data get storage world_atlas:state sync_version
 execute unless data storage world_atlas:state counts.total run data modify storage world_atlas:state counts.total set value 0
 execute unless data storage world_atlas:state counts.overworld run data modify storage world_atlas:state counts.overworld set value 0
 execute unless data storage world_atlas:state counts.the_nether run data modify storage world_atlas:state counts.the_nether set value 0

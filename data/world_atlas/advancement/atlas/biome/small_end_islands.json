@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/dim_the_end",
+  "display": {
+    "icon": {
+      "id": "minecraft:end_stone_bricks"
+    },
+    "title": {
+      "translate": "biome.minecraft.small_end_islands"
+    },
+    "description": {
+      "text": "The End（サーバー全員共有・発見済み）"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

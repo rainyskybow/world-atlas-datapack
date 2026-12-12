@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/dim_overworld",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_sapling"
+    },
+    "title": {
+      "text": "平原・森林・サバンナ系 (20種)"
+    },
+    "description": {
+      "text": "Overworld 地上バイオーム 前半"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "always": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

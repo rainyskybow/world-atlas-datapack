@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/ow_group_3",
+  "display": {
+    "icon": {
+      "id": "minecraft:salmon"
+    },
+    "title": {
+      "translate": "biome.minecraft.frozen_ocean"
+    },
+    "description": {
+      "text": "Overworld（サーバー全員共有・発見済み）"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

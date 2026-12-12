@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:icicle"
+    },
+    "title": {
+      "text": "World Atlas: 26.4 Deep Freeze",
+      "color": "aqua",
+      "bold": true
+    },
+    "description": {
+      "text": "最新バージョン 26.4 の新領域図鑑（サーバー全員共有）"
+    },
+    "background": "minecraft:block/packed_ice",
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "always": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

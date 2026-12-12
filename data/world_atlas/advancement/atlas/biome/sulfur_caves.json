@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/ow_group_3",
+  "display": {
+    "icon": {
+      "id": "minecraft:sulfur"
+    },
+    "title": {
+      "translate": "biome.minecraft.sulfur_caves"
+    },
+    "description": {
+      "text": "Overworld [26.2]（サーバー全員共有・発見済み）"
+    },
+    "frame": "goal",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

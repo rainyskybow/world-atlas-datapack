@@ -71,4 +71,5 @@ data modify storage world_atlas:state counts.total set value 67
 data modify storage world_atlas:state counts.overworld set value 57
 data modify storage world_atlas:state counts.the_nether set value 5
 data modify storage world_atlas:state counts.the_end set value 5
+function world_atlas:sync/bump_version
 tellraw @s {"text":"[World Atlas 管理] テスト用に全67バイオームを解放状態にしました。","color":"green"}
