@@ -1,0 +1,11 @@
+{
+  "criteria": {
+    "changed": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {}
+    }
+  },
+  "rewards": {
+    "function": "world_atlas:discover/on_dimension_change"
+  }
+}

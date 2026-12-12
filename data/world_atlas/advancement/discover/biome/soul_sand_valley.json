@@ -1,0 +1,18 @@
+{
+  "criteria": {
+    "visited": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:location_check",
+          "predicate": {
+            "biomes": "minecraft:soul_sand_valley"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "world_atlas:discover/biome/soul_sand_valley"
+  }
+}

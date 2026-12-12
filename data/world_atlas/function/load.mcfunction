@@ -1,0 +1,5 @@
+# World Atlas 初期化処理（リロード安全）
+scoreboard objectives add world_atlas trigger
+scoreboard objectives add world_atlas.tmp dummy
+function world_atlas:init_storage
+scoreboard players enable @a world_atlas

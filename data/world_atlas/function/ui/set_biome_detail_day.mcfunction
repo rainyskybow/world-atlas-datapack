@@ -1,0 +1,2 @@
+# 発見日数の文字列設定マクロ
+$data modify storage world_atlas:ui render.body[1].contents.extra[1].text set value "\n発見日: $(day)日目"

@@ -1,0 +1,18 @@
+{
+  "criteria": {
+    "visited": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:location_check",
+          "predicate": {
+            "biomes": "minecraft:dripstone_caves"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "world_atlas:discover/biome/dripstone_caves"
+  }
+}
