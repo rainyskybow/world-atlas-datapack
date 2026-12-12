@@ -260,3 +260,88 @@ test('8. AGENTS.md 規約（絵文字禁止）および生成スクリプトの�
     assert.equal(snapshotAfter.get(rel), content, `再生成で差分が発生しました: ${rel}`);
   }
 });
+
+test('9. 管理者向けフィードバック切替関数（send_command_feedback）が実装されていること', () => {
+  const offPath = path.join(DATA_DIR, 'world_atlas/function/admin/feedback_off.mcfunction');
+  const onPath = path.join(DATA_DIR, 'world_atlas/function/admin/feedback_on.mcfunction');
+
+  assert.equal(fs.existsSync(offPath), true);
+  assert.equal(fs.existsSync(onPath), true);
+
+  const offContent = fs.readFileSync(offPath, 'utf8');
+  const onContent = fs.readFileSync(onPath, 'utf8');
+
+  assert.match(offContent, /\bgamerule\s+send_command_feedback\s+false\b/);
+  assert.match(onContent, /\bgamerule\s+send_command_feedback\s+true\b/);
+});
+
+test('10. Hub・一覧画面から詳細画面への遷移に show_dialog インライン埋め込みが使われていること', () => {
+  const hubOpen = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/open_hub.mcfunction'), 'utf8');
+  const hubShell = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/build_hub_shell_macro.mcfunction'), 'utf8');
+  const btnDisc = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/append_biome_btn_discovered.mcfunction'), 'utf8');
+  const btnUndisc = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/append_biome_btn_undiscovered.mcfunction'), 'utf8');
+  const dimBtn = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/build_dim_button_macro.mcfunction'), 'utf8');
+
+  assert.match(hubShell, /type:"show_dialog"/);
+  assert.match(hubOpen, /render\.actions\[0\]\.action\.dialog set from/);
+  assert.match(hubOpen, /render\.actions\[4\]\.action\.dialog set from/);
+
+  assert.match(btnDisc, /type:"show_dialog"/);
+  assert.match(btnUndisc, /type:"show_dialog"/);
+  assert.match(dimBtn, /type:"show_dialog"/);
+});
+
+test('11. Lキー進捗図鑑タブ（atlas_264 / atlas）の構造・背景・ネタバレ防止・同期機構が正しいこと', () => {
+  const advDir = path.join(DATA_DIR, 'world_atlas/advancement');
+  const root264 = JSON.parse(fs.readFileSync(path.join(advDir, 'atlas_264/root.json'), 'utf8'));
+  const rootAtlas = JSON.parse(fs.readFileSync(path.join(advDir, 'atlas/root.json'), 'utf8'));
+
+  for (const root of [root264, rootAtlas]) {
+    assert.ok(root.display, 'ルート進捗には display が必要です');
+    assert.match(root.display.background, /^minecraft:block\/[a-z0-9_]+$/);
+    assert.equal(root.display.show_toast, false);
+    assert.equal(root.display.announce_to_chat, false);
+  }
+
+  const atlas264Ice = JSON.parse(fs.readFileSync(path.join(advDir, 'atlas_264/ice_caves.json'), 'utf8'));
+  assert.equal(atlas264Ice.display.hidden, true);
+  assert.equal(atlas264Ice.display.show_toast, false);
+  assert.equal(atlas264Ice.display.announce_to_chat, false);
+  assert.equal(atlas264Ice.criteria?.discovered?.trigger, 'minecraft:impossible');
+
+  // atlas_264 および atlas 配下のすべての parent 参照を検証
+  const atlasFiles = [
+    ...walkFiles(path.join(advDir, 'atlas_264')),
+    ...walkFiles(path.join(advDir, 'atlas')),
+  ].filter((f) => f.endsWith('.json'));
+
+  for (const file of atlasFiles) {
+    const adv = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (adv.parent) {
+      const [ns, rel] = adv.parent.split(':');
+      assert.equal(
+        fs.existsSync(path.join(DATA_DIR, `${ns}/advancement/${rel}.json`)),
+        true,
+        `${file}: parent 参照切れ (${adv.parent})`,
+      );
+    }
+  }
+
+  for (const b of BIOMES) {
+    const node = JSON.parse(fs.readFileSync(path.join(advDir, `atlas/biome/${b.id}.json`), 'utf8'));
+    assert.equal(node.display.hidden, true, `${b.id}: 未発見ネタバレ防止のため hidden: true が必須です`);
+    assert.equal(node.display.show_toast, false);
+    assert.equal(node.display.announce_to_chat, false);
+    assert.equal(node.criteria?.discovered?.trigger, 'minecraft:impossible');
+  }
+
+  const syncPlayer = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/sync/player.mcfunction'), 'utf8');
+  assert.match(syncPlayer, /world_atlas:atlas_264\/ice_caves/);
+  for (const b of BIOMES) {
+    assert.equal(
+      syncPlayer.includes(`world_atlas:atlas/biome/${b.id}`),
+      true,
+      `sync/player.mcfunction に ${b.id} の同期処理がありません`,
+    );
+  }
+});
