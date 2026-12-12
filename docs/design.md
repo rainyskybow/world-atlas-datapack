@@ -32,10 +32,19 @@ world-atlas-datapack/
     │           └── tick.json
     └── world_atlas/
         ├── advancement/
+        │   ├── atlas_264/
+        │   │   ├── root.json             # Lキー用 26.4 Deep Freeze 専用タブ
+        │   │   └── ice_caves.json        # 26.4 Ice Caves 同期進捗 (hidden: true)
+        │   ├── atlas/
+        │   │   ├── root.json             # Lキー用 バイオーム図鑑タブ
+        │   │   ├── dim_*.json            # ディメンション見出しノード (3種)
+        │   │   ├── ow_group_*.json       # Overworld グループ見出しノード (3種)
+        │   │   └── biome/
+        │   │       └── <67個の同期進捗>.json
         │   └── discover/
         │       ├── dimension_changed.json
         │       └── biome/
-        │           └── <67個のバイオーム進捗>.json
+        │           └── <67個の検知用隠し進捗>.json
         ├── dialog/
         │   └── launcher.json
         ├── function/
@@ -43,15 +52,21 @@ world-atlas-datapack/
         │   ├── init_storage.mcfunction
         │   ├── tick.mcfunction
         │   ├── admin/
+        │   │   ├── feedback_off.mcfunction
+        │   │   ├── feedback_on.mcfunction
         │   │   ├── reset.mcfunction
         │   │   ├── status.mcfunction
         │   │   └── unlock_all_test.mcfunction
+        │   ├── sync/
+        │   │   ├── bump_version.mcfunction
+        │   │   └── player.mcfunction
         │   ├── discover/
         │   │   ├── extract_player_name.mcfunction
         │   │   ├── on_dimension_change.mcfunction
         │   │   ├── check_current_dimension.mcfunction
         │   │   ├── register_dimension_macro.mcfunction
         │   │   ├── record_dimension_new.mcfunction
+        │   │   ├── commit_dimension_macro.mcfunction
         │   │   ├── record_biome.mcfunction
         │   │   ├── record_biome_macro.mcfunction
         │   │   └── biome/
@@ -59,22 +74,10 @@ world-atlas-datapack/
         │   └── ui/
         │       ├── dispatch.mcfunction
         │       ├── dispatch_biome_detail.mcfunction
-        │       ├── open_hub.mcfunction
-        │       ├── show_hub_macro.mcfunction
-        │       ├── open_featured_264.mcfunction
-        │       ├── open_overworld_p1.mcfunction
-        │       ├── open_overworld_p2.mcfunction
-        │       ├── open_overworld_p3.mcfunction
-        │       ├── open_nether.mcfunction
-        │       ├── open_end.mcfunction
-        │       ├── open_dimension_list.mcfunction
-        │       ├── build_dim_buttons.mcfunction
-        │       ├── build_dim_button_macro.mcfunction
-        │       ├── open_dimension_detail.mcfunction
-        │       ├── load_dimension_detail_macro.mcfunction
-        │       ├── open_biome_detail.mcfunction
-        │       ├── open_biome_detail_macro.mcfunction
-        │       ├── show_multi_action_macro.mcfunction
+        │       ├── show_dialog_macro.mcfunction
+        │       ├── build_*.mcfunction      # 完全なDialog Compoundを構築するビルダー群
+        │       ├── append_biome_*.mcfunction
+        │       ├── open_*.mcfunction       # build_* + show_dialog_macro 実行
         │       └── biome/
         │           └── <67個のバイオーム詳細遷移関数>.mcfunction
         └── loot_table/
@@ -90,7 +93,8 @@ world-atlas-datapack/
 | オブジェクト名 | クライテリア | 用途 |
 | :--- | :--- | :--- |
 | `world_atlas` | `trigger` | 非 OP プレイヤーからの Dialog / チャット操作受付 |
-| `world_atlas.tmp` | `dummy` | アクション番号判定・加算・インデックス計算用の一時変数 |
+| `world_atlas.tmp` | `dummy` | アクション番号判定・加算・サーバー同期バージョン保持（`#server_ver`）用の一時変数 |
+| `world_atlas.ver` | `dummy` | 各プレイヤーの進捗図鑑同期済みバージョン（`#server_ver` と不一致時のみ同期実行） |
 
 ### 2.2 `world_atlas:state`（永続化データ）
 
@@ -99,6 +103,7 @@ world-atlas-datapack/
 ```snbt
 {
   initialized: 1b,
+  sync_version: 1,
   counts: {
     total: 0,
     overworld: 0,
@@ -143,15 +148,16 @@ world-atlas-datapack/
   - `dim_index`, `trigger_id`: 新規ディメンション登録時の連番インデックスおよびトリガー ID
   - `req`: バイオーム発見・詳細表示処理に渡すリクエスト構造体（`id`, `dim_key`, `dim_label`, `icon`, `badge`, `is_featured_264`, `back_trigger`）
 - `world_atlas:ui`:
-  - `render`: `show_multi_action_macro` に渡す最終パラメータ（`title`, `body`, `columns`, `actions`, `exit_action`）
-  - `hub`: `show_hub_macro` に渡す集計値および `ice_caves` 状態テキスト
-  - `tmp_dims`, `cur_dim`: ディメンション一覧・詳細構築用の一時データ
+  - `render`: 完全な Dialog Compound（`type: "minecraft:multi_action"` を含む全フィールド）を保持し、`show_dialog_macro` に渡すほか、親画面ボタンの `action.dialog` へ埋め込む用途にも再利用する
+  - `sub_featured_264`, `sub_ow_p1`, `sub_nether`, `sub_end`, `sub_dims`: Hub 埋め込み用の事前構築済みサブダイアログ Compound
+  - `hub`: `show_hub_macro` 用の集計値および `ice_caves` 状態テキスト
+  - `tmp_btn`, `tmp_detail`, `tmp_dims`, `tmp_dim_detail`, `cur_dim`: ボタン・詳細画面・ディメンション一覧構築用の一時データ
 
 ---
 
 ## 3. Trigger ID 設計（`world_atlas`）
 
-非 OP プレイヤーがすべての画面遷移を行えるよう、Dialog 内の `run_command` はすべて `/trigger world_atlas set <ID>` のみを発行します。
+非 OP プレイヤーがすべての画面遷移を行えるよう、動的生成の起点およびページ切替・再読込ボタンは `/trigger world_atlas set <ID>`（権限レベル `0`）を使用します。なお、Hub から各メニューおよび各一覧から詳細画面への通常の遷移には `show_dialog` 埋め込みを用いるため、閲覧中に `/trigger` ログは発生しません。
 
 | ID 範囲 | 遷移先画面 |
 | :--- | :--- |
@@ -181,6 +187,21 @@ world-atlas-datapack/
 
 ### 4.3 `/reload` 耐性と非破壊初期化
 - `init_storage.mcfunction` は `initialized` フラグを確認して既存の `counts` / `dimensions` / `dimension_list` を保護しつつ、個別バイオームキー単位で `execute unless data storage world_atlas:state biomes.<id>` を確認するため、将来バイオームを追加して `/reload` しても過去の発見記録が失われません。
+
+### 4.4 `show_dialog` インライン埋め込みによるトリガーログ削減
+- 各画面ビルダー（`ui/build_*.mcfunction`）が独立した完全な `minecraft:multi_action` Dialog Compound を `world_atlas:ui render` に構築します。
+- バイオーム一覧およびディメンション一覧の各項目ボタンには、事前構築した詳細画面 Compound を `action: { type: "show_dialog", dialog: ... }` として埋め込みます。
+- Atlas Hub 構築時にも 5 つの遷移先画面（26.4 特集枠、Overworld 1/3、Nether、End、発見済みディメンション一覧）をインラインの `show_dialog` として埋め込むため、通常閲覧では初回起動以外の `/trigger` ログが発生しません（Overworld ページ 2/3・3/3 切替や詳細からの「一覧へ戻る」のみ `/trigger` を使用）。
+
+### 4.5 `L` キー進捗図鑑タブと O(1) サーバー同期
+- **2つの閲覧用進捗タブ**:
+  - `world_atlas:atlas_264/root`（背景 `minecraft:block/packed_ice`）配下に `ice_caves` を配置した 26.4 Deep Freeze 専用タブ。
+  - `world_atlas:atlas/root`（背景 `minecraft:block/stone_bricks`）配下にディメンション見出し（Overworld / Nether / End）、Overworld サブグループ（3種）、および全67バイオームを配置した図鑑タブ。
+- **ネタバレ防止**: 67バイオームと `atlas_264/ice_caves` はすべて `hidden: true`、`show_toast: false`、`announce_to_chat: false`、`criteria.discovered.trigger: "minecraft:impossible"` とし、未発見時は進捗ツリーに表示されません。
+- **O(1) バージョン同期**: サーバーは `world_atlas:state sync_version` とスコアボード `#server_ver world_atlas.tmp` を保持します。`tick.mcfunction` は `@a` に対して `unless score @s world_atlas.ver = #server_ver world_atlas.tmp` の 1 条件のみを評価し、初発見時・管理リセット時・テスト一括解放時および新規プレイヤー参加時にのみ `world_atlas:sync/player` を実行して全進捗を同期します。
+
+### 4.6 コマンドフィードバック切替（管理者向け）
+- `admin/feedback_off.mcfunction` および `admin/feedback_on.mcfunction` により、Java Edition 26.4 のゲームルール `send_command_feedback`（`false` / `true`）を切り替えます。実行時には他コマンドのフィードバックも影響を受ける旨をチャットに通知します。
 
 ---
 
