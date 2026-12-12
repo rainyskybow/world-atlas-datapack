@@ -18,6 +18,8 @@ execute if score #action world_atlas.tmp matches 20 run scoreboard players set #
 execute if score #action world_atlas.tmp matches 20 run function world_atlas:ui/open_nether
 execute if score #action world_atlas.tmp matches 30 run scoreboard players set #handled world_atlas.tmp 1
 execute if score #action world_atlas.tmp matches 30 run function world_atlas:ui/open_end
+execute if score #action world_atlas.tmp matches 99 run scoreboard players set #handled world_atlas.tmp 1
+execute if score #action world_atlas.tmp matches 99 run dialog clear @s
 execute if score #action world_atlas.tmp matches 101..167 run scoreboard players set #handled world_atlas.tmp 1
 execute if score #action world_atlas.tmp matches 101..167 run function world_atlas:ui/dispatch_biome_detail
 execute if score #action world_atlas.tmp matches 201..250 run scoreboard players set #handled world_atlas.tmp 1
