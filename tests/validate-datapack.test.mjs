@@ -345,3 +345,60 @@ test('11. Lキー進捗図鑑タブ（atlas_264 / atlas）の構造・背景・�
     );
   }
 });
+
+test('12. 全Dialog定義が after_action none かつ pause false であり、閉じるトリガー99が実装されていること', () => {
+  const launcher = JSON.parse(
+    fs.readFileSync(path.join(DATA_DIR, 'world_atlas/dialog/launcher.json'), 'utf8'),
+  );
+  assert.equal(launcher.pause, false);
+  assert.equal(launcher.after_action, 'none');
+  assert.equal(launcher.exit_action?.action?.command, 'trigger world_atlas set 99');
+
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  const uiFiles = walkFiles(uiDir).filter((f) => f.endsWith('.mcfunction'));
+  for (const file of uiFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(
+      /after_action\s*:\s*"close"/.test(content),
+      false,
+      `${path.relative(ROOT_DIR, file)}: after_action:"close" が残っています`,
+    );
+    if (content.includes('type:"minecraft:multi_action"')) {
+      assert.match(content, /pause:false/);
+      assert.match(content, /after_action:"none"/);
+    }
+  }
+
+  const dispatch = fs.readFileSync(path.join(uiDir, 'dispatch.mcfunction'), 'utf8');
+  assert.match(dispatch, /matches 99 run dialog clear @s/);
+});
+
+test('13. ツールチップ・ボタン幅・Overworld 3列タブUIが正しく生成されていること', () => {
+  const launcher = JSON.parse(
+    fs.readFileSync(path.join(DATA_DIR, 'world_atlas/dialog/launcher.json'), 'utf8'),
+  );
+  for (const act of launcher.actions) {
+    assert.ok(act.tooltip, 'launcher のボタンには tooltip が必要です');
+    assert.ok(act.width >= 1 && act.width <= 1024, 'launcher のボタン width が不正です');
+  }
+
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  for (const rel of [
+    'build_hub_shell_macro.mcfunction',
+    'append_biome_btn_discovered.mcfunction',
+    'append_biome_btn_undiscovered.mcfunction',
+    'build_dim_button_macro.mcfunction',
+  ]) {
+    const content = fs.readFileSync(path.join(uiDir, rel), 'utf8');
+    assert.match(content, /tooltip:\{/, `${rel}: tooltip が設定されていません`);
+    assert.match(content, /width:/, `${rel}: width が設定されていません`);
+  }
+
+  for (const page of [1, 2, 3]) {
+    const content = fs.readFileSync(path.join(uiDir, `build_overworld_p${page}.mcfunction`), 'utf8');
+    assert.match(content, /columns:3\b/, `overworld_p${page}: 3列レイアウトである必要があります`);
+    assert.match(content, /1\/3 平原・森/, `overworld_p${page}: 1/3 タブがありません`);
+    assert.match(content, /2\/3 山岳・荒野/, `overworld_p${page}: 2/3 タブがありません`);
+    assert.match(content, /3\/3 海・洞窟/, `overworld_p${page}: 3/3 タブがありません`);
+  }
+});
