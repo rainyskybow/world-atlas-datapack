@@ -114,7 +114,7 @@
   - **26.4 特別演出**: `minecraft:ice_caves`（26.4）の初発見時は、通常より華やかなチャット強調表示および特別なサウンド演出を行う。
 
 ### FR-4: 26.4 Deep Freeze 専用別枠表示
-- トップ画面（Atlas Hub）の最上段・目立つ位置に **「★ 26.4 Deep Freeze 特集枠」** を独立した別枠セクション／ボタンとして配置し、`minecraft:ice_caves` の発見状態（`???` または `氷の洞窟`）を即座に確認・詳細画面へ遷移できるようにする。
+- トップ画面（Atlas Hub）の最上段・目立つ位置に **「[26.4 特集] 26.4 Deep Freeze 特集枠」** を独立した別枠セクション／ボタンとして配置し、`minecraft:ice_caves` の発見状態（`???` または `氷の洞窟`）を即座に確認・詳細画面へ遷移できるようにする。
 - 詳細画面・特集枠の代表アイコンには、26.4 で追加された検証済みアイテム ID（`minecraft:icicle`、`minecraft:ice_crystal`、`minecraft:packed_ice_bricks` 等）を使用する。
 - 進捗集計上、`minecraft:ice_caves` は全体 `67` 種および Overworld `57` 種の母数にも含め、Overworld 一覧内にも `[26.4]` バッジ付きで表示して整合性を保つ。
 - 同年ドロップの `minecraft:sulfur_caves` には `[26.2]`、`minecraft:dappled_forest` には `[26.3]` のバッジを Overworld 一覧内で表示する。
@@ -150,7 +150,7 @@ flowchart TD
     Entry["起動導線: ポーズ画面 / クイックアクション / /trigger"] --> Hub["Atlas Hub (トップ画面)"]
 
     Hub --> Summary["全体進捗サマリー (X / 67 発見済み)"]
-    Hub --> Featured264["★ 26.4 Deep Freeze 専用枠 (Ice Caves)"]
+    Hub --> Featured264["[26.4 特集] 26.4 Deep Freeze 専用枠 (Ice Caves)"]
     Hub --> DimSelect["ディメンション別図鑑メニュー"]
     Hub --> ExtDims["発見済みディメンション一覧 (将来・カスタム対応枠)"]
 

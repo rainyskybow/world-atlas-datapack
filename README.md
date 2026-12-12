@@ -11,3 +11,7 @@ Minecraft Java Edition **26.4**（"Deep Freeze" / Data Pack Format `129.0`）向
 
 ## ドキュメント
 - [要件定義書 (`docs/requirements.md`)](docs/requirements.md)
+- [AIエージェント開発ガイドライン (`AGENTS.md`)](AGENTS.md)
+
+## 作業情報
+- 作業担当モデル: Gemini 4 Neon
