@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/dim_overworld",
+  "display": {
+    "icon": {
+      "id": "minecraft:cherry_sapling"
+    },
+    "title": {
+      "text": "山岳・ジャングル・荒野系 (20種)"
+    },
+    "description": {
+      "text": "Overworld 地上・山岳バイオーム 後半"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "always": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

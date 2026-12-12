@@ -13,7 +13,7 @@
     {
       "type": "minecraft:plain_message",
       "contents": {
-        "text": "サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。\nチャットから /trigger world_atlas set 1 でも開けます。",
+        "text": "サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。\nチャットから /trigger world_atlas set 1 や Lキーの進捗タブでも閲覧できます。",
         "color": "white"
       }
     }

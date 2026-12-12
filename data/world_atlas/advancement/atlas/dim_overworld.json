@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:grass_block"
+    },
+    "title": {
+      "text": "Overworld (57種)"
+    },
+    "description": {
+      "text": "Overworld に属するバイオーム一覧"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "always": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

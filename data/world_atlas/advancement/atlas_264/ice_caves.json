@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas_264/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:ice_crystal"
+    },
+    "title": {
+      "translate": "biome.minecraft.ice_caves"
+    },
+    "description": {
+      "text": "26.4 Deep Freeze で追加された氷の洞窟（誰か1人の発見で全員解放）"
+    },
+    "frame": "challenge",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

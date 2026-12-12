@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/ow_group_1",
+  "display": {
+    "icon": {
+      "id": "minecraft:red_shrub"
+    },
+    "title": {
+      "translate": "biome.minecraft.dappled_forest"
+    },
+    "description": {
+      "text": "Overworld [26.3]（サーバー全員共有・発見済み）"
+    },
+    "frame": "goal",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

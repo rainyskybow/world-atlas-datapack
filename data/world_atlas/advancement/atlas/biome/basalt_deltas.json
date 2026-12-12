@@ -1,0 +1,23 @@
+{
+  "parent": "world_atlas:atlas/dim_the_nether",
+  "display": {
+    "icon": {
+      "id": "minecraft:basalt"
+    },
+    "title": {
+      "translate": "biome.minecraft.basalt_deltas"
+    },
+    "description": {
+      "text": "The Nether（サーバー全員共有・発見済み）"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "discovered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
