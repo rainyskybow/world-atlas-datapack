@@ -1,10 +1,10 @@
-# 要件定義書: Dimension & Biome Atlas Datapack (Minecraft Java Edition 26.4)
+# 要件定義書: World Atlas Datapack (Minecraft Java Edition 26.4)
 
 ## 1. プロジェクト概要
 
 | 項目 | 内容 |
 | :--- | :--- |
-| **プロジェクト名** | Dimension & Biome Atlas Datapack（仮称） |
+| **プロジェクト名** | World Atlas Datapack (`world-atlas-datapack`) |
 | **対象ゲーム** | Minecraft: Java Edition **26.4**（"Deep Freeze" ドロップ / 2026年12月8日リリース） |
 | **Data Pack Format** | **`129.0`**（`min_format: [129, 0]`, `max_format: [129, 0]`） |
 | **対応環境** | バニラ Java Edition マルチプレイサーバー（クライアント側 MOD / リソースパック不要） |
