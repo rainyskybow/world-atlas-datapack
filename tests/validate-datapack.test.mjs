@@ -1,0 +1,262 @@
+/**
+ * World Atlas Datapack (Minecraft Java Edition 26.4) 自動検証テスト。
+ * パックメタ情報、全JSON構文、26.4進捗/Predicate準拠、参照整合性、Dialog規約、
+ * 絵文字禁止規約、およびジェネレータの冪等性を検証します。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BIOMES, DIMENSIONS } from '../scripts/biomes.mjs';
+import { generateDatapack } from '../scripts/generate-datapack.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+
+/**
+ * 指定ディレクトリ配下の全ファイルパスを再帰的に収集します。
+ */
+function walkFiles(dir) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+/**
+ * 文字列リテラル外における波括弧・角括弧の対応を検証します。
+ */
+function assertBalancedBrackets(line, context) {
+  const stack = [];
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{' || ch === '[') {
+      stack.push(ch);
+    } else if (ch === '}' || ch === ']') {
+      const expected = ch === '}' ? '{' : '[';
+      const actual = stack.pop();
+      assert.equal(actual, expected, `${context}: 括弧の対応が不正です (${ch})`);
+    }
+  }
+
+  assert.equal(inString, false, `${context}: 閉じられていない文字列リテラルがあります`);
+  assert.equal(stack.length, 0, `${context}: 閉じられていない括弧が残っています: ${stack.join('')}`);
+}
+
+test('1. pack.mcmeta が Minecraft 26.4 (129.0) 仕様に準拠していること', () => {
+  const raw = fs.readFileSync(path.join(ROOT_DIR, 'pack.mcmeta'), 'utf8');
+  const meta = JSON.parse(raw);
+
+  assert.ok(meta.pack, 'pack オブジェクトが必要です');
+  assert.deepEqual(meta.pack.min_format, [129, 0]);
+  assert.deepEqual(meta.pack.max_format, [129, 0]);
+  assert.equal('pack_format' in meta.pack, false, '非推奨の pack_format は使用しないでください');
+});
+
+test('2. data/ 配下のすべての JSON ファイルが正しくパースできること', () => {
+  const jsonFiles = walkFiles(DATA_DIR).filter((f) => f.endsWith('.json'));
+  assert.ok(jsonFiles.length > 0, 'JSON ファイルが存在する必要があります');
+
+  for (const file of jsonFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.doesNotThrow(() => JSON.parse(content), `JSON パースエラー: ${file}`);
+  }
+});
+
+test('3. バイオーム定義および進捗が自然生成67種と完全一致し、the_void を含まないこと', () => {
+  assert.equal(DIMENSIONS.length, 3);
+  assert.equal(BIOMES.length, 67);
+
+  const owCount = BIOMES.filter((b) => b.dimKey === 'overworld').length;
+  const netherCount = BIOMES.filter((b) => b.dimKey === 'the_nether').length;
+  const endCount = BIOMES.filter((b) => b.dimKey === 'the_end').length;
+
+  assert.equal(owCount, 57, 'Overworld は57種である必要があります');
+  assert.equal(netherCount, 5, 'The Nether は5種である必要があります');
+  assert.equal(endCount, 5, 'The End は5種である必要があります');
+
+  const ids = new Set(BIOMES.map((b) => b.id));
+  assert.equal(ids.size, 67, 'バイオーム ID に重複があってはいけません');
+  assert.equal(ids.has('the_void'), false, 'minecraft:the_void は対象外です');
+  assert.equal(ids.has('ice_caves'), true, '26.4 の ice_caves が含まれている必要があります');
+  assert.equal(ids.has('dappled_forest'), true, '26.3 の dappled_forest が含まれている必要があります');
+  assert.equal(ids.has('sulfur_caves'), true, '26.2 の sulfur_caves が含まれている必要があります');
+
+  const advDir = path.join(DATA_DIR, 'world_atlas/advancement/discover/biome');
+  const advFiles = fs.readdirSync(advDir).filter((f) => f.endsWith('.json'));
+  assert.equal(advFiles.length, 67, 'バイオーム進捗ファイル数が67個と一致する必要があります');
+});
+
+test('4. 全バイオーム進捗が 26.4 location_check スキーマに準拠していること', () => {
+  for (const b of BIOMES) {
+    const advPath = path.join(DATA_DIR, `world_atlas/advancement/discover/biome/${b.id}.json`);
+    const adv = JSON.parse(fs.readFileSync(advPath, 'utf8'));
+
+    assert.equal('display' in adv, false, `${b.id}: 隠し進捗のため display は不要です`);
+    assert.equal(adv.criteria?.visited?.trigger, 'minecraft:location');
+
+    const playerCond = adv.criteria?.visited?.conditions?.player;
+    assert.ok(playerCond && !Array.isArray(playerCond), `${b.id}: 26.3+ では配列略記は禁止です`);
+    assert.equal(playerCond.type, 'minecraft:location_check');
+    assert.equal('condition' in playerCond, false, `${b.id}: 旧キー condition は使用禁止です`);
+    assert.equal(playerCond.predicate?.biomes, `minecraft:${b.id}`);
+
+    const rewardFn = adv.rewards?.function;
+    assert.equal(rewardFn, `world_atlas:discover/biome/${b.id}`);
+    const fnPath = path.join(DATA_DIR, `world_atlas/function/discover/biome/${b.id}.mcfunction`);
+    assert.equal(fs.existsSync(fnPath), true, `${b.id}: 報酬関数ファイルが存在する必要があります`);
+  }
+});
+
+test('5. ディメンション変更進捗が正しく定義されていること', () => {
+  const dimAdvPath = path.join(DATA_DIR, 'world_atlas/advancement/discover/dimension_changed.json');
+  const adv = JSON.parse(fs.readFileSync(dimAdvPath, 'utf8'));
+
+  assert.equal('display' in adv, false);
+  assert.equal(adv.criteria?.changed?.trigger, 'minecraft:changed_dimension');
+  assert.deepEqual(adv.criteria?.changed?.conditions, {});
+  assert.equal(adv.rewards?.function, 'world_atlas:discover/on_dimension_change');
+
+  const fnPath = path.join(DATA_DIR, 'world_atlas/function/discover/on_dimension_change.mcfunction');
+  assert.equal(fs.existsSync(fnPath), true);
+});
+
+test('6. 全 mcfunction とタグの参照整合性および括弧バランスが正しいこと', () => {
+  const fnFiles = walkFiles(DATA_DIR).filter((f) => f.endsWith('.mcfunction'));
+  assert.ok(fnFiles.length > 0);
+
+  const fnRefRe = /\bfunction\s+world_atlas:([a-z0-9_./]+)/g;
+  const lootRefRe = /\bloot\s+world_atlas:([a-z0-9_./]+)/g;
+  const advRefRe = /\badvancement\s+(?:grant|revoke)\s+@\S+\s+only\s+world_atlas:([a-z0-9_./]+)/g;
+
+  for (const file of fnFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    const lines = content.split('\n');
+
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) return;
+
+      assertBalancedBrackets(line, `${path.relative(ROOT_DIR, file)}:${idx + 1}`);
+
+      for (const m of line.matchAll(fnRefRe)) {
+        const target = path.join(DATA_DIR, `world_atlas/function/${m[1]}.mcfunction`);
+        assert.equal(fs.existsSync(target), true, `${file}:${idx + 1} 存在しない関数参照 world_atlas:${m[1]}`);
+      }
+      for (const m of line.matchAll(lootRefRe)) {
+        const target = path.join(DATA_DIR, `world_atlas/loot_table/${m[1]}.json`);
+        assert.equal(fs.existsSync(target), true, `${file}:${idx + 1} 存在しないルートテーブル参照 world_atlas:${m[1]}`);
+      }
+      for (const m of line.matchAll(advRefRe)) {
+        const target = path.join(DATA_DIR, `world_atlas/advancement/${m[1]}.json`);
+        assert.equal(fs.existsSync(target), true, `${file}:${idx + 1} 存在しない進捗参照 world_atlas:${m[1]}`);
+      }
+    });
+  }
+
+  // タグ参照確認
+  for (const tagFile of [
+    'data/minecraft/tags/function/load.json',
+    'data/minecraft/tags/function/tick.json',
+  ]) {
+    const tag = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, tagFile), 'utf8'));
+    for (const id of tag.values) {
+      const [ns, rel] = id.split(':');
+      assert.equal(fs.existsSync(path.join(DATA_DIR, `${ns}/function/${rel}.mcfunction`)), true, `タグ参照切れ: ${id}`);
+    }
+  }
+
+  for (const tagFile of [
+    'data/minecraft/tags/dialog/pause_screen_additions.json',
+    'data/minecraft/tags/dialog/quick_actions.json',
+  ]) {
+    const tag = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, tagFile), 'utf8'));
+    for (const id of tag.values) {
+      const [ns, rel] = id.split(':');
+      assert.equal(fs.existsSync(path.join(DATA_DIR, `${ns}/dialog/${rel}.json`)), true, `ダイアログタグ参照切れ: ${id}`);
+    }
+  }
+});
+
+test('7. Dialog スキーマ規約（show_decoration 単数形・動的解決禁止要素の排除）を守っていること', () => {
+  const allTargets = [
+    ...walkFiles(DATA_DIR),
+    ...walkFiles(path.join(ROOT_DIR, 'scripts')),
+  ];
+
+  for (const file of allTargets) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(
+      content.includes('show_decorations'),
+      false,
+      `${file}: 複数形 show_decorations は 26.4 スキーマ違反です（単数形 show_decoration を使用してください）`,
+    );
+  }
+
+  const launcher = JSON.parse(
+    fs.readFileSync(path.join(DATA_DIR, 'world_atlas/dialog/launcher.json'), 'utf8'),
+  );
+  const launcherStr = JSON.stringify(launcher);
+  assert.equal(/"(nbt|score|selector)"\s*:/.test(launcherStr), false);
+});
+
+test('8. AGENTS.md 規約（絵文字禁止）および生成スクリプトの冪等性を満たしていること', () => {
+  const emojiRe = /\p{Extended_Pictographic}/u;
+  const checkFiles = [
+    path.join(ROOT_DIR, 'AGENTS.md'),
+    path.join(ROOT_DIR, 'README.md'),
+    path.join(ROOT_DIR, 'pack.mcmeta'),
+    ...walkFiles(path.join(ROOT_DIR, 'docs')),
+    ...walkFiles(path.join(ROOT_DIR, 'scripts')),
+    ...walkFiles(path.join(ROOT_DIR, 'tests')),
+    ...walkFiles(DATA_DIR),
+  ];
+
+  for (const file of checkFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(emojiRe.test(content), false, `${path.relative(ROOT_DIR, file)}: 絵文字が含まれています`);
+  }
+
+  // 冪等性チェック: 再生成前後で全ファイル内容が完全一致すること
+  const snapshotBefore = new Map(
+    walkFiles(DATA_DIR).map((f) => [path.relative(DATA_DIR, f), fs.readFileSync(f, 'utf8')]),
+  );
+
+  generateDatapack();
+
+  const snapshotAfter = new Map(
+    walkFiles(DATA_DIR).map((f) => [path.relative(DATA_DIR, f), fs.readFileSync(f, 'utf8')]),
+  );
+
+  assert.equal(snapshotAfter.size, snapshotBefore.size, '再生成後のファイル数が変化しています');
+  for (const [rel, content] of snapshotBefore) {
+    assert.equal(snapshotAfter.get(rel), content, `再生成で差分が発生しました: ${rel}`);
+  }
+});

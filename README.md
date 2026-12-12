@@ -9,8 +9,39 @@ Minecraft Java Edition **26.4**（"Deep Freeze" / Data Pack Format `129.0`）向
 - **将来の新ディメンション拡張対応**: `minecraft:changed_dimension` とプレイヤー `Dimension` NBT により、将来の公式新ディメンション（*The Sift* 等）やカスタムディメンションも自動検知・登録できる構造を備えています。
 - **OP権限不要のバニラ Dialog GUI**: ポーズ画面・クイックアクション・`/trigger` から全プレイヤーが安全に閲覧できます（クライアント MOD・リソースパック不要）。
 
+## 導入手順
+1. リポジトリの `pack.mcmeta` と `data/` ディレクトリを含むフォルダ（または ZIP 化したファイル）を、サーバーの `<ワールドフォルダ>/datapacks/world-atlas-datapack/` に配置します。
+2. サーバーを起動している場合は `/reload` を実行します（未起動の場合はそのまま起動します）。
+3. 確認として管理者で `/function world_atlas:admin/status` を実行し、現在の集計が表示されれば導入完了です。
+
+## 使い方（全プレイヤー共通・OP不要）
+- **ポーズ画面から開く**: Esc キーでポーズ画面を開き、追加された「World Atlas 図鑑」ボタンを選択します。
+- **クイックアクションから開く**: Minecraft のクイックアクションキー（Quick Actions）から「World Atlas 図鑑」を呼び出します。
+- **コマンドから直接開く**: チャット欄で `/trigger world_atlas set 1` を実行すると、図鑑のトップ画面を直接開きます。
+  - `/trigger world_atlas set 2`: 26.4 Deep Freeze 特集枠（Ice Caves）を直接開きます。
+  - `/trigger world_atlas set 3`: 発見済みディメンション一覧を直接開きます。
+
+## 管理者向けコマンド（OP 権限レベル 2 以上）
+- `/function world_atlas:admin/status`: サーバー全体およびディメンション別の発見数サマリーを自分宛に表示します。
+- `/function world_atlas:admin/reset`: サーバーの発見記録ストレージと全プレイヤーの検知用隠し進捗を初期化します。
+- `/function world_atlas:admin/unlock_all_test`: GUI 表示確認テスト用に、全67バイオームを一括解放状態にします。
+
+## 開発・テスト手順（Node.js 20+）
+1. データパックの再生成:
+   ```sh
+   node scripts/generate-datapack.mjs
+   ```
+2. 自動検証テスト（26.4 スキーマ準拠・参照整合性・規約チェック）の実行:
+   ```sh
+   node --test tests/validate-datapack.test.mjs
+   ```
+
+## 将来の新ディメンション・バイオーム拡張方法
+新しい公式ディメンションやカスタムディメンション自体は進入時に自動登録されます。新ディメンション配下のバイオーム一覧も図鑑へ追加したい場合は、[詳細設計書 (`docs/design.md`)](docs/design.md) の「将来の新ディメンション・新バイオーム拡張手順」に沿って `scripts/biomes.mjs` を更新し再生成してください。
+
 ## ドキュメント
 - [要件定義書 (`docs/requirements.md`)](docs/requirements.md)
+- [詳細設計書 (`docs/design.md`)](docs/design.md)
 - [AIエージェント開発ガイドライン (`AGENTS.md`)](AGENTS.md)
 
 ## 作業情報

@@ -1,0 +1,18 @@
+{
+  "criteria": {
+    "visited": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": {
+          "type": "minecraft:location_check",
+          "predicate": {
+            "biomes": "minecraft:cold_ocean"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "world_atlas:discover/biome/cold_ocean"
+  }
+}
