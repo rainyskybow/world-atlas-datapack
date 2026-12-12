@@ -31,14 +31,14 @@ function writeJson(relPath, obj) {
 }
 
 /**
- * バイオーム一覧ボタン（show_dialog インライン詳細埋め込み）を動的生成する mcfunction 行を組み立てます。
+ * バイオーム一覧ボタン（show_dialog インライン詳細埋め込み + ツールチップ）を動的生成する mcfunction 行を組み立てます。
  */
-function buildBiomeListButtons(biomeList) {
+function buildBiomeListButtons(biomeList, btnWidth) {
   const lines = [];
   for (const b of biomeList) {
     const featuredFlag = b.isFeatured264 ? '1b' : '0b';
     lines.push(
-      `data modify storage world_atlas:tmp req set value {id:"${b.id}",dim_key:"${b.dimKey}",dim_label:"${b.dimLabel}",icon:"${b.icon}",badge:"${b.badge}",is_featured_264:${featuredFlag},back_trigger:${b.backTrigger}}`,
+      `data modify storage world_atlas:tmp req set value {id:"${b.id}",dim_key:"${b.dimKey}",dim_label:"${b.dimLabel}",icon:"${b.icon}",badge:"${b.badge}",is_featured_264:${featuredFlag},back_trigger:${b.backTrigger},btn_width:${btnWidth}}`,
       'function world_atlas:ui/append_biome_button',
     );
   }
@@ -83,31 +83,40 @@ export function generateDatapack() {
     body: [
       {
         type: 'minecraft:plain_message',
+        width: 280,
         contents: {
-          text: 'サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。\nチャットから /trigger world_atlas set 1 や Lキーの進捗タブでも閲覧できます。',
+          text: 'サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。\n選択後もゲーム画面へ戻らず操作できます（Lキーの進捗タブでも閲覧可）。',
           color: 'white',
         },
       },
     ],
     pause: false,
-    after_action: 'close',
+    after_action: 'none',
     columns: 1,
     actions: [
       {
         label: { text: '探索図鑑トップを開く', color: 'green', bold: true },
+        tooltip: { text: '全体進捗・各ディメンション一覧へ移動します', color: 'gray' },
+        width: 240,
         action: { type: 'run_command', command: 'trigger world_atlas set 1' },
       },
       {
         label: { text: '[26.4 特集] Deep Freeze 枠を開く', color: 'aqua', bold: true },
+        tooltip: { text: '26.4 新領域「氷の洞窟」の発見状況を直接確認します', color: 'aqua' },
+        width: 240,
         action: { type: 'run_command', command: 'trigger world_atlas set 2' },
       },
       {
         label: { text: '発見済みディメンション一覧を開く', color: 'yellow' },
+        tooltip: { text: 'バニラ・将来の新ディメンション・カスタムディメンションを確認します', color: 'yellow' },
+        width: 240,
         action: { type: 'run_command', command: 'trigger world_atlas set 3' },
       },
     ],
     exit_action: {
       label: { text: '閉じる', color: 'white' },
+      width: 160,
+      action: { type: 'run_command', command: 'trigger world_atlas set 99' },
     },
   });
 
@@ -315,7 +324,7 @@ execute unless data storage world_atlas:state biomes.${b.id}{discovered:1b} run 
     writeText(
       `data/world_atlas/function/ui/biome/${b.id}.mcfunction`,
       `# バイオーム詳細画面表示リクエスト: minecraft:${b.id}
-data modify storage world_atlas:tmp req set value {id:"${b.id}",dim_key:"${b.dimKey}",dim_label:"${b.dimLabel}",icon:"${b.icon}",badge:"${b.badge}",is_featured_264:${featuredFlag},back_trigger:${b.backTrigger}}
+data modify storage world_atlas:tmp req set value {id:"${b.id}",dim_key:"${b.dimKey}",dim_label:"${b.dimLabel}",icon:"${b.icon}",badge:"${b.badge}",is_featured_264:${featuredFlag},back_trigger:${b.backTrigger},btn_width:200}
 function world_atlas:ui/open_biome_detail
 `,
     );
@@ -498,6 +507,8 @@ execute if score #action world_atlas.tmp matches 20 run scoreboard players set #
 execute if score #action world_atlas.tmp matches 20 run function world_atlas:ui/open_nether
 execute if score #action world_atlas.tmp matches 30 run scoreboard players set #handled world_atlas.tmp 1
 execute if score #action world_atlas.tmp matches 30 run function world_atlas:ui/open_end
+execute if score #action world_atlas.tmp matches 99 run scoreboard players set #handled world_atlas.tmp 1
+execute if score #action world_atlas.tmp matches 99 run dialog clear @s
 execute if score #action world_atlas.tmp matches 101..167 run scoreboard players set #handled world_atlas.tmp 1
 execute if score #action world_atlas.tmp matches 101..167 run function world_atlas:ui/dispatch_biome_detail
 execute if score #action world_atlas.tmp matches 201..250 run scoreboard players set #handled world_atlas.tmp 1
@@ -540,12 +551,13 @@ $execute unless data storage world_atlas:state biomes.$(id){discovered:1b} run f
 
   writeText(
     'data/world_atlas/function/ui/append_biome_btn_discovered.mcfunction',
-    `# 発見済みバイオームのインライン詳細ダイアログおよびボタン構築
-$data modify storage world_atlas:ui tmp_detail set value {type:"minecraft:multi_action",title:{translate:"biome.minecraft.$(id)",color:"green",bold:true},body:[{type:"minecraft:item",item:{id:"$(icon)"},description:{contents:{translate:"biome.minecraft.$(id)",color:"green"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: 発見済み\\n所属: $(dim_label)$(badge)\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: 0日目",color:"yellow"}]}}],pause:false,after_action:"close",columns:2,actions:[{label:{text:"一覧へ戻る (再読込)",color:"white"},action:{type:"run_command",command:"trigger world_atlas set $(back_trigger)"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+    `# 発見済みバイオームのインライン詳細ダイアログおよびホバーツールチップ付きボタン構築
+$data modify storage world_atlas:ui tmp_detail set value {type:"minecraft:multi_action",title:{translate:"biome.minecraft.$(id)",color:"green",bold:true},body:[{type:"minecraft:item",item:{id:"$(icon)"},description:{contents:{translate:"biome.minecraft.$(id)",color:"green"}},show_decoration:false},{type:"minecraft:plain_message",width:260,contents:{text:"状態: 発見済み\\n所属: $(dim_label)$(badge)\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: 0日目",color:"yellow"}]}}],pause:false,after_action:"none",columns:2,actions:[{label:{text:"トップ画面へ戻る",color:"white"},width:130,action:{type:"run_command",command:"trigger world_atlas set 1"}},{label:{text:"メニューを閉じる",color:"gray"},width:130,action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"一覧へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set $(back_trigger)"}}}
 $data modify storage world_atlas:ui tmp_detail.body[1].contents.extra[0].text set from storage world_atlas:state biomes.$(id).discoverer
 $data modify storage world_atlas:tmp day set from storage world_atlas:state biomes.$(id).day
+$data modify storage world_atlas:ui tmp_btn set value {label:{translate:"biome.minecraft.$(id)",color:"green",extra:[{text:"$(badge)",color:"aqua"}]},width:$(btn_width),tooltip:{translate:"biome.minecraft.$(id)",color:"green",bold:true,extra:[{text:"$(badge)\\n所属: $(dim_label)\\n初発見者: ",color:"white",bold:false},{text:"",color:"aqua",bold:false},{text:"\\n発見日: 0日目\\nクリックでアイコン詳細を表示",color:"yellow",bold:false}]},action:{type:"show_dialog",dialog:{}}}
+$data modify storage world_atlas:ui tmp_btn.tooltip.extra[1].text set from storage world_atlas:state biomes.$(id).discoverer
 function world_atlas:ui/set_tmp_detail_day with storage world_atlas:tmp
-$data modify storage world_atlas:ui tmp_btn set value {label:{translate:"biome.minecraft.$(id)",color:"green",extra:[{text:"$(badge)",color:"aqua"}]},action:{type:"show_dialog",dialog:{}}}
 data modify storage world_atlas:ui tmp_btn.action.dialog set from storage world_atlas:ui tmp_detail
 data modify storage world_atlas:ui render.actions append from storage world_atlas:ui tmp_btn
 `,
@@ -554,8 +566,8 @@ data modify storage world_atlas:ui render.actions append from storage world_atla
   writeText(
     'data/world_atlas/function/ui/append_biome_btn_undiscovered.mcfunction',
     `# 未発見バイオームのインライン詳細ダイアログおよびボタン構築（名称・アイコンは伏せる）
-$data modify storage world_atlas:ui tmp_detail set value {type:"minecraft:multi_action",title:{text:"??? (未発見)",color:"gray",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:spyglass"},description:{contents:{text:"未発見のバイオーム",color:"gray"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: ??? (未発見)\\n所属: $(dim_label)\\nこのバイオームはまだサーバーの誰も発見していません。",color:"gray"}}],pause:false,after_action:"close",columns:2,actions:[{label:{text:"一覧へ戻る (再読込)",color:"white"},action:{type:"run_command",command:"trigger world_atlas set $(back_trigger)"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
-data modify storage world_atlas:ui tmp_btn set value {label:{text:"??? [未発見]",color:"gray"},action:{type:"show_dialog",dialog:{}}}
+$data modify storage world_atlas:ui tmp_detail set value {type:"minecraft:multi_action",title:{text:"??? (未発見)",color:"gray",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:spyglass"},description:{contents:{text:"未発見のバイオーム",color:"gray"}},show_decoration:false},{type:"minecraft:plain_message",width:260,contents:{text:"状態: ??? (未発見)\\n所属: $(dim_label)\\nこのバイオームはまだサーバーの誰も発見していません。",color:"gray"}}],pause:false,after_action:"none",columns:2,actions:[{label:{text:"トップ画面へ戻る",color:"white"},width:130,action:{type:"run_command",command:"trigger world_atlas set 1"}},{label:{text:"メニューを閉じる",color:"gray"},width:130,action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"一覧へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set $(back_trigger)"}}}
+$data modify storage world_atlas:ui tmp_btn set value {label:{text:"??? [未発見]",color:"gray"},width:$(btn_width),tooltip:{text:"未発見のバイオーム\\n所属: $(dim_label)\\nまだサーバーの誰も発見していません",color:"gray"},action:{type:"show_dialog",dialog:{}}}
 data modify storage world_atlas:ui tmp_btn.action.dialog set from storage world_atlas:ui tmp_detail
 data modify storage world_atlas:ui render.actions append from storage world_atlas:ui tmp_btn
 `,
@@ -563,8 +575,9 @@ data modify storage world_atlas:ui render.actions append from storage world_atla
 
   writeText(
     'data/world_atlas/function/ui/set_tmp_detail_day.mcfunction',
-    `# インライン詳細ダイアログへ発見日数を設定するマクロ
+    `# インライン詳細ダイアログとツールチップへ発見日数を設定するマクロ
 $data modify storage world_atlas:ui tmp_detail.body[1].contents.extra[1].text set value "\\n発見日: $(day)日目"
+$data modify storage world_atlas:ui tmp_btn.tooltip.extra[2].text set value "\\n発見日: $(day)日目\\nクリックでアイコン詳細を表示"
 `,
   );
 
@@ -599,7 +612,7 @@ function world_atlas:ui/show_dialog_macro with storage world_atlas:ui
   writeText(
     'data/world_atlas/function/ui/build_featured_264_discovered.mcfunction',
     `# 26.4 特集枠（発見済み表示）
-data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"[26.4 Deep Freeze 特集] 氷の洞窟",color:"aqua",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:icicle"},description:{contents:{translate:"biome.minecraft.ice_caves",color:"aqua"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: 発見済み (サーバー全員に解放)\\n所属ディメンション: Overworld\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: 0日目",color:"yellow"}]}}],pause:false,after_action:"close",columns:2,actions:[{label:{text:"Overworld 地下・海一覧へ",color:"green"},action:{type:"run_command",command:"trigger world_atlas set 12"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"[26.4 Deep Freeze 特集] 氷の洞窟",color:"aqua",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:icicle"},description:{contents:{translate:"biome.minecraft.ice_caves",color:"aqua"}},show_decoration:false},{type:"minecraft:plain_message",width:280,contents:{text:"状態: 発見済み (サーバー全員に解放)\\n所属ディメンション: Overworld\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: 0日目",color:"yellow"}]}}],pause:false,after_action:"none",columns:2,actions:[{label:{text:"Overworld 3/3 (海・洞窟)",color:"green"},width:150,tooltip:{text:"氷の洞窟を含む地下・海洋バイオーム一覧へ移動します",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 12"}},{label:{text:"メニューを閉じる",color:"gray"},width:150,tooltip:{text:"図鑑を閉じてゲームへ戻ります",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"トップ画面へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 1"}}}
 data modify storage world_atlas:ui render.body[1].contents.extra[0].text set from storage world_atlas:state biomes.ice_caves.discoverer
 data modify storage world_atlas:tmp day set from storage world_atlas:state biomes.ice_caves.day
 function world_atlas:ui/set_featured_day with storage world_atlas:tmp
@@ -609,7 +622,7 @@ function world_atlas:ui/set_featured_day with storage world_atlas:tmp
   writeText(
     'data/world_atlas/function/ui/build_featured_264_undiscovered.mcfunction',
     `# 26.4 特集枠（未発見表示）
-data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"[26.4 Deep Freeze 特集] ???",color:"aqua",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:packed_ice_bricks"},description:{contents:{text:"26.4 Deep Freeze 新領域 (未発見)",color:"gray"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: ??? (未発見)\\n寒冷バイオームの地下に広がる 26.4 の新バイオームを探検しよう。",color:"gray"}}],pause:false,after_action:"close",columns:2,actions:[{label:{text:"Overworld 地下・海一覧へ",color:"green"},action:{type:"run_command",command:"trigger world_atlas set 12"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"[26.4 Deep Freeze 特集] ???",color:"aqua",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:packed_ice_bricks"},description:{contents:{text:"26.4 Deep Freeze 新領域 (未発見)",color:"gray"}},show_decoration:false},{type:"minecraft:plain_message",width:280,contents:{text:"状態: ??? (未発見)\\n寒冷バイオームの地下に広がる 26.4 の新バイオームを探検しよう。",color:"gray"}}],pause:false,after_action:"none",columns:2,actions:[{label:{text:"Overworld 3/3 (海・洞窟)",color:"green"},width:150,tooltip:{text:"氷の洞窟を含む地下・海洋バイオーム一覧へ移動します",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 12"}},{label:{text:"メニューを閉じる",color:"gray"},width:150,tooltip:{text:"図鑑を閉じてゲームへ戻ります",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"トップ画面へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 1"}}}
 `,
   );
 
@@ -627,58 +640,76 @@ $data modify storage world_atlas:ui render.body[1].contents.extra[1].text set va
   const netherBiomes = BIOMES.filter((b) => b.dimKey === 'the_nether');
   const endBiomes = BIOMES.filter((b) => b.dimKey === 'the_end');
 
+  const makeOverworldTabs = (activePage) => [
+    activePage === 1
+      ? '{label:{text:"[ 1/3 平原・森 ]",color:"aqua",bold:true},width:105,tooltip:{text:"現在表示中のページです",color:"aqua"}}'
+      : '{label:{text:"1/3 平原・森",color:"yellow"},width:105,tooltip:{text:"ページ 1/3 (平原・森林・サバンナ系) へ切替",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 10"}}',
+    activePage === 2
+      ? '{label:{text:"[ 2/3 山岳・荒野 ]",color:"aqua",bold:true},width:105,tooltip:{text:"現在表示中のページです",color:"aqua"}}'
+      : '{label:{text:"2/3 山岳・荒野",color:"yellow"},width:105,tooltip:{text:"ページ 2/3 (山岳・ジャングル・荒野系) へ切替",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 11"}}',
+    activePage === 3
+      ? '{label:{text:"[ 3/3 海・洞窟 ]",color:"aqua",bold:true},width:105,tooltip:{text:"現在表示中のページです",color:"aqua"}}'
+      : '{label:{text:"3/3 海・洞窟",color:"yellow"},width:105,tooltip:{text:"ページ 3/3 (海洋・洞窟系 / 26.2・26.4含む) へ切替",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 12"}}',
+  ];
+
   const listScreens = [
     {
       name: 'overworld_p1',
       title: '{text:"オーバーワールド図鑑 (1/3)",color:"green",bold:true}',
-      bodyText: 'オーバーワールド (1/3: 平原・森林・サバンナ系)\\nバイオームを選択するとトリガーログなしで詳細を表示します。',
-      columns: 2,
+      bodyText: 'オーバーワールド (1/3: 平原・森林・サバンナ系)\\nカーソルで発見者/日数を確認、クリックでアイコン詳細を表示します。',
+      bodyWidth: 320,
+      columns: 3,
+      btnWidth: 105,
       biomes: overworldP1,
-      navButtons: [
-        '{label:{text:"次のページ (2/3)",color:"yellow"},action:{type:"run_command",command:"trigger world_atlas set 11"}}',
-        '{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}',
-      ],
+      topTabs: makeOverworldTabs(1),
+      navButtons: [],
     },
     {
       name: 'overworld_p2',
       title: '{text:"オーバーワールド図鑑 (2/3)",color:"green",bold:true}',
-      bodyText: 'オーバーワールド (2/3: 山岳・ジャングル・荒野系)\\nバイオームを選択するとトリガーログなしで詳細を表示します。',
-      columns: 2,
+      bodyText: 'オーバーワールド (2/3: 山岳・ジャングル・荒野系)\\nカーソルで発見者/日数を確認、クリックでアイコン詳細を表示します。',
+      bodyWidth: 320,
+      columns: 3,
+      btnWidth: 105,
       biomes: overworldP2,
-      navButtons: [
-        '{label:{text:"前のページ (1/3)",color:"yellow"},action:{type:"run_command",command:"trigger world_atlas set 10"}}',
-        '{label:{text:"次のページ (3/3)",color:"yellow"},action:{type:"run_command",command:"trigger world_atlas set 12"}}',
-      ],
+      topTabs: makeOverworldTabs(2),
+      navButtons: [],
     },
     {
       name: 'overworld_p3',
       title: '{text:"オーバーワールド図鑑 (3/3)",color:"green",bold:true}',
-      bodyText: 'オーバーワールド (3/3: 海洋・洞窟系 / 26.2・26.4含む)\\nバイオームを選択するとトリガーログなしで詳細を表示します。',
-      columns: 2,
+      bodyText: 'オーバーワールド (3/3: 海洋・洞窟系 / 26.2・26.4含む)\\nカーソルで発見者/日数を確認、クリックでアイコン詳細を表示します。',
+      bodyWidth: 320,
+      columns: 3,
+      btnWidth: 105,
       biomes: overworldP3,
-      navButtons: [
-        '{label:{text:"前のページ (2/3)",color:"yellow"},action:{type:"run_command",command:"trigger world_atlas set 11"}}',
-        '{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}',
-      ],
+      topTabs: makeOverworldTabs(3),
+      navButtons: [],
     },
     {
       name: 'nether',
       title: '{text:"ネザー図鑑 (全5種)",color:"red",bold:true}',
-      bodyText: 'The Nether のバイオーム一覧です。\\nバイオームを選択するとトリガーログなしで詳細を表示します。',
+      bodyText: 'The Nether のバイオーム一覧です。\\nカーソルで発見者/日数を確認、クリックでアイコン詳細を表示します。',
+      bodyWidth: 280,
       columns: 1,
+      btnWidth: 240,
       biomes: netherBiomes,
+      topTabs: [],
       navButtons: [
-        '{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}',
+        '{label:{text:"メニューを閉じる",color:"gray"},width:240,tooltip:{text:"図鑑を閉じてゲームへ戻ります",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 99"}}',
       ],
     },
     {
       name: 'end',
       title: '{text:"ジ・エンド図鑑 (全5種)",color:"light_purple",bold:true}',
-      bodyText: 'The End のバイオーム一覧です。\\nバイオームを選択するとトリガーログなしで詳細を表示します。',
+      bodyText: 'The End のバイオーム一覧です。\\nカーソルで発見者/日数を確認、クリックでアイコン詳細を表示します。',
+      bodyWidth: 280,
       columns: 1,
+      btnWidth: 240,
       biomes: endBiomes,
+      topTabs: [],
       navButtons: [
-        '{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}',
+        '{label:{text:"メニューを閉じる",color:"gray"},width:240,tooltip:{text:"図鑑を閉じてゲームへ戻ります",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 99"}}',
       ],
     },
   ];
@@ -686,8 +717,11 @@ $data modify storage world_atlas:ui render.body[1].contents.extra[1].text set va
   for (const scr of listScreens) {
     const buildLines = [
       `# ${scr.name} 一覧画面 Compound 構築`,
-      `data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:${scr.title},body:[{type:"minecraft:plain_message",contents:{text:"${scr.bodyText}",color:"white"}}],pause:false,after_action:"close",columns:${scr.columns},actions:[],exit_action:{label:{text:"閉じる",color:"white"}}}`,
-      ...buildBiomeListButtons(scr.biomes),
+      `data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:${scr.title},body:[{type:"minecraft:plain_message",width:${scr.bodyWidth},contents:{text:"${scr.bodyText}",color:"white"}}],pause:false,after_action:"none",columns:${scr.columns},actions:[],exit_action:{label:{text:"トップ画面へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 1"}}}`,
+      ...scr.topTabs.map(
+        (btn) => `data modify storage world_atlas:ui render.actions append value ${btn}`,
+      ),
+      ...buildBiomeListButtons(scr.biomes, scr.btnWidth),
       ...scr.navButtons.map(
         (btn) => `data modify storage world_atlas:ui render.actions append value ${btn}`,
       ),
@@ -706,10 +740,10 @@ function world_atlas:ui/show_dialog_macro with storage world_atlas:ui
   writeText(
     'data/world_atlas/function/ui/build_dimension_list.mcfunction',
     `# 発見済みディメンション一覧 Compound 構築
-data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"発見済みディメンション一覧",color:"yellow",bold:true},body:[{type:"minecraft:plain_message",contents:{text:"サーバーで発見されたディメンションの一覧です。\\n将来の新ディメンションやカスタムディメンションも進入時に自動登録されます。",color:"white"}}],pause:false,after_action:"close",columns:1,actions:[],exit_action:{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}}
+data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"発見済みディメンション一覧",color:"yellow",bold:true},body:[{type:"minecraft:plain_message",width:280,contents:{text:"サーバーで発見されたディメンションの一覧です。\\n将来の新ディメンションやカスタムディメンションも進入時に自動登録されます。",color:"white"}}],pause:false,after_action:"none",columns:1,actions:[],exit_action:{label:{text:"トップ画面へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 1"}}}
 data modify storage world_atlas:ui tmp_dims set from storage world_atlas:state dimension_list
 execute if data storage world_atlas:ui tmp_dims[0] run function world_atlas:ui/build_dim_buttons
-execute unless data storage world_atlas:ui render.actions[0] run data modify storage world_atlas:ui render.actions append value {label:{text:"まだディメンション記録がありません (再読込)",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 3"}}
+execute unless data storage world_atlas:ui render.actions[0] run data modify storage world_atlas:ui render.actions append value {label:{text:"まだディメンション記録がありません (再読込)",color:"gray"},width:260,action:{type:"run_command",command:"trigger world_atlas set 3"}}
 `,
   );
 
@@ -737,17 +771,18 @@ execute if data storage world_atlas:ui tmp_dims[0] run function world_atlas:ui/b
 
   const dimInlineJumpRules = DIMENSIONS.map(
     (d) =>
-      `execute if data storage world_atlas:ui tmp_dims[0]{id:"${d.id}"} run data modify storage world_atlas:ui tmp_dim_detail.actions prepend value {label:{text:"${d.label} バイオーム一覧を見る",color:"green"},action:{type:"run_command",command:"trigger world_atlas set ${d.listTriggerId}"}}`,
+      `execute if data storage world_atlas:ui tmp_dims[0]{id:"${d.id}"} run data modify storage world_atlas:ui tmp_dim_detail.actions prepend value {label:{text:"${d.label} バイオーム一覧を見る",color:"green"},width:220,tooltip:{text:"${d.label} のバイオーム一覧へ移動します",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set ${d.listTriggerId}"}}`,
   ).join('\n');
 
   writeText(
     'data/world_atlas/function/ui/build_dim_button_macro.mcfunction',
-    `# 個別ディメンションのインライン詳細ダイアログ付きボタン追加マクロ
-$data modify storage world_atlas:ui tmp_dim_detail set value {type:"minecraft:multi_action",title:{text:"ディメンション詳細: $(id)",color:"yellow",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:ender_eye"},description:{contents:{text:"ディメンション ID: $(id)",color:"yellow"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: 発見済み\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: $(day)日目\\n拡張メモ: バニラ基本3ディメンション以外の未知・カスタムディメンションも自動記録されます。",color:"white"}]}}],pause:false,after_action:"close",columns:1,actions:[{label:{text:"一覧へ戻る (再読込)",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 3"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+    `# 個別ディメンションのインライン詳細ダイアログおよびツールチップ付きボタン追加マクロ
+$data modify storage world_atlas:ui tmp_dim_detail set value {type:"minecraft:multi_action",title:{text:"ディメンション詳細: $(id)",color:"yellow",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:ender_eye"},description:{contents:{text:"ディメンション ID: $(id)",color:"yellow"}},show_decoration:false},{type:"minecraft:plain_message",width:260,contents:{text:"状態: 発見済み\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: $(day)日目\\n拡張メモ: バニラ基本3ディメンション以外の未知・カスタムディメンションも自動記録されます。",color:"white"}]}}],pause:false,after_action:"none",columns:1,actions:[{label:{text:"トップ画面へ戻る",color:"white"},width:220,action:{type:"run_command",command:"trigger world_atlas set 1"}},{label:{text:"メニューを閉じる",color:"gray"},width:220,action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"ディメンション一覧へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 3"}}}
 ${dimInlineIconRules}
 data modify storage world_atlas:ui tmp_dim_detail.body[1].contents.extra[0].text set from storage world_atlas:ui tmp_dims[0].discoverer
 ${dimInlineJumpRules}
-$data modify storage world_atlas:ui tmp_btn set value {label:{text:"$(id) ($(day)日目)",color:"yellow"},action:{type:"show_dialog",dialog:{}}}
+$data modify storage world_atlas:ui tmp_btn set value {label:{text:"$(id) ($(day)日目)",color:"yellow"},width:260,tooltip:{text:"ディメンション ID: $(id)\\n初発見者: ",color:"yellow",extra:[{text:"",color:"aqua"},{text:"\\n発見日: $(day)日目\\nクリックで詳細を表示",color:"white"}]},action:{type:"show_dialog",dialog:{}}}
+data modify storage world_atlas:ui tmp_btn.tooltip.extra[0].text set from storage world_atlas:ui tmp_dims[0].discoverer
 data modify storage world_atlas:ui tmp_btn.action.dialog set from storage world_atlas:ui tmp_dim_detail
 data modify storage world_atlas:ui render.actions append from storage world_atlas:ui tmp_btn
 `,
@@ -781,13 +816,13 @@ $data modify storage world_atlas:ui cur_dim set from storage world_atlas:state d
 
   const dimJumpRules = DIMENSIONS.map(
     (d) =>
-      `execute if data storage world_atlas:ui cur_dim{id:"${d.id}"} run data modify storage world_atlas:ui render.actions prepend value {label:{text:"${d.label} バイオーム一覧を見る",color:"green"},action:{type:"run_command",command:"trigger world_atlas set ${d.listTriggerId}"}}`,
+      `execute if data storage world_atlas:ui cur_dim{id:"${d.id}"} run data modify storage world_atlas:ui render.actions prepend value {label:{text:"${d.label} バイオーム一覧を見る",color:"green"},width:220,action:{type:"run_command",command:"trigger world_atlas set ${d.listTriggerId}"}}`,
   ).join('\n');
 
   writeText(
     'data/world_atlas/function/ui/show_dimension_detail_macro.mcfunction',
     `# 直接トリガー呼び出し用のディメンション詳細画面表示マクロ
-$data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"ディメンション詳細: $(id)",color:"yellow",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:ender_eye"},description:{contents:{text:"ディメンション ID: $(id)",color:"yellow"}},show_decoration:false},{type:"minecraft:plain_message",contents:{text:"状態: 発見済み\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: $(day)日目\\n拡張メモ: バニラ基本3ディメンション以外の未知・カスタムディメンションも自動記録されます。",color:"white"}]}}],pause:false,after_action:"close",columns:1,actions:[{label:{text:"ディメンション一覧へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 3"}},{label:{text:"トップ画面へ戻る",color:"white"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+$data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"ディメンション詳細: $(id)",color:"yellow",bold:true},body:[{type:"minecraft:item",item:{id:"minecraft:ender_eye"},description:{contents:{text:"ディメンション ID: $(id)",color:"yellow"}},show_decoration:false},{type:"minecraft:plain_message",width:260,contents:{text:"状態: 発見済み\\n初発見者: ",color:"white",extra:[{text:"",color:"aqua"},{text:"\\n発見日: $(day)日目\\n拡張メモ: バニラ基本3ディメンション以外の未知・カスタムディメンションも自動記録されます。",color:"white"}]}}],pause:false,after_action:"none",columns:1,actions:[{label:{text:"トップ画面へ戻る",color:"white"},width:220,action:{type:"run_command",command:"trigger world_atlas set 1"}},{label:{text:"メニューを閉じる",color:"gray"},width:220,action:{type:"run_command",command:"trigger world_atlas set 99"}}],exit_action:{label:{text:"ディメンション一覧へ戻る",color:"white"},width:200,action:{type:"run_command",command:"trigger world_atlas set 3"}}}
 ${dimIconRules}
 data modify storage world_atlas:ui render.body[1].contents.extra[0].text set from storage world_atlas:ui cur_dim.discoverer
 ${dimJumpRules}
@@ -827,7 +862,7 @@ function world_atlas:ui/show_dialog_macro with storage world_atlas:ui
   writeText(
     'data/world_atlas/function/ui/build_hub_shell_macro.mcfunction',
     `# Atlas Hub 外枠 Compound 構築マクロ（子ダイアログは show_dialog で埋め込み）
-$data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"World Atlas - サーバー共有探索図鑑",color:"gold",bold:true},body:[{type:"minecraft:plain_message",contents:{text:"サーバー全体の発見進捗: $(total) / 67 バイオーム\\n発見済みディメンション: $(dimensions) 種\\nヒント: Lキーの進捗タブからも図鑑を閲覧できます。",color:"white"}}],pause:false,after_action:"close",columns:1,actions:[{label:{text:"[26.4 Deep Freeze 特集枠] Ice Caves ($(ice_status))",color:"$(ice_color)",bold:true},action:{type:"show_dialog",dialog:{}}},{label:{text:"オーバーワールド図鑑 ($(overworld) / 57)",color:"green"},action:{type:"show_dialog",dialog:{}}},{label:{text:"ネザー図鑑 ($(the_nether) / 5)",color:"red"},action:{type:"show_dialog",dialog:{}}},{label:{text:"ジ・エンド図鑑 ($(the_end) / 5)",color:"light_purple"},action:{type:"show_dialog",dialog:{}}},{label:{text:"発見済みディメンション一覧 ($(dimensions) 種 / 将来対応)",color:"yellow"},action:{type:"show_dialog",dialog:{}}}],exit_action:{label:{text:"閉じる",color:"white"}}}
+$data modify storage world_atlas:ui render set value {type:"minecraft:multi_action",title:{text:"World Atlas - サーバー共有探索図鑑",color:"gold",bold:true},body:[{type:"minecraft:plain_message",width:300,contents:{text:"全体進捗: $(total) / 67 バイオーム\\nOverworld: $(overworld)/57 | Nether: $(the_nether)/5 | End: $(the_end)/5\\n発見済みディメンション: $(dimensions) 種\\nヒント: ボタンにカーソルを合わせると詳細説明が表示されます。",color:"white"}}],pause:false,after_action:"none",columns:1,actions:[{label:{text:"[26.4 Deep Freeze 特集枠] Ice Caves ($(ice_status))",color:"$(ice_color)",bold:true},width:260,tooltip:{text:"26.4 新領域「氷の洞窟」の発見状況を確認します",color:"aqua"},action:{type:"show_dialog",dialog:{}}},{label:{text:"オーバーワールド図鑑 ($(overworld) / 57)",color:"green"},width:260,tooltip:{text:"Overworld 全57バイオームの図鑑を開きます（3列タブ表示）",color:"green"},action:{type:"show_dialog",dialog:{}}},{label:{text:"ネザー図鑑 ($(the_nether) / 5)",color:"red"},width:260,tooltip:{text:"The Nether 全5バイオームの図鑑を開きます",color:"red"},action:{type:"show_dialog",dialog:{}}},{label:{text:"ジ・エンド図鑑 ($(the_end) / 5)",color:"light_purple"},width:260,tooltip:{text:"The End 全5バイオームの図鑑を開きます",color:"light_purple"},action:{type:"show_dialog",dialog:{}}},{label:{text:"発見済みディメンション一覧 ($(dimensions) 種 / 将来対応)",color:"yellow"},width:260,tooltip:{text:"サーバーで発見されたディメンションの一覧を開きます",color:"yellow"},action:{type:"show_dialog",dialog:{}}},{label:{text:"最新状態に更新",color:"gray"},width:260,tooltip:{text:"他のプレイヤーが新しく発見した内容を即時反映します",color:"gray"},action:{type:"run_command",command:"trigger world_atlas set 1"}}],exit_action:{label:{text:"閉じる",color:"white"},width:160,action:{type:"run_command",command:"trigger world_atlas set 99"}}}
 `,
   );
 

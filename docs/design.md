@@ -169,6 +169,7 @@ world-atlas-datapack/
 | `12` | Overworld バイオーム一覧 ページ 3/3（#41〜57） |
 | `20` | The Nether バイオーム一覧（全5種） |
 | `30` | The End バイオーム一覧（全5種） |
+| `99` | Dialog を明示的に閉じる（`dialog clear @s`） |
 | `101` 〜 `167` | 各バイオーム詳細画面（`100 + index`、全67種に対応） |
 | `201` 〜 `250` | 発見済みディメンション詳細画面（`dimension_list[ID - 201]` に対応） |
 | その他（未定義値） | 異常値フォールバックとして Atlas Hub（`1`）へ遷移 |
@@ -188,10 +189,17 @@ world-atlas-datapack/
 ### 4.3 `/reload` 耐性と非破壊初期化
 - `init_storage.mcfunction` は `initialized` フラグを確認して既存の `counts` / `dimensions` / `dimension_list` を保護しつつ、個別バイオームキー単位で `execute unless data storage world_atlas:state biomes.<id>` を確認するため、将来バイオームを追加して `/reload` しても過去の発見記録が失われません。
 
-### 4.4 `show_dialog` インライン埋め込みによるトリガーログ削減
-- 各画面ビルダー（`ui/build_*.mcfunction`）が独立した完全な `minecraft:multi_action` Dialog Compound を `world_atlas:ui render` に構築します。
-- バイオーム一覧およびディメンション一覧の各項目ボタンには、事前構築した詳細画面 Compound を `action: { type: "show_dialog", dialog: ... }` として埋め込みます。
-- Atlas Hub 構築時にも 5 つの遷移先画面（26.4 特集枠、Overworld 1/3、Nether、End、発見済みディメンション一覧）をインラインの `show_dialog` として埋め込むため、通常閲覧では初回起動以外の `/trigger` ログが発生しません（Overworld ページ 2/3・3/3 切替や詳細からの「一覧へ戻る」のみ `/trigger` を使用）。
+### 4.4 `after_action: "none"` による画面維持・`show_dialog` 遷移・UX 設計
+- **ゲーム画面への戻り防止（`pause: false` + `after_action: "none"`）**:
+  - Minecraft Java Edition の Dialog 仕様上、ボタン押下時は常に `after_action` が評価され、既定値 `"close"` のままだと次画面の到着や `show_dialog` 切替前にクライアントがゲーム画面へ戻る挙動が発生します。
+  - 本データパックでは `launcher.json` を含む全 Dialog に `pause: false` と `after_action: "none"` を設定し、ボタン押下後も現在の Dialog を開いたまま待機させ、次画面でシームレスに上書き置換します。
+  - 明示的に画面を閉じたい場合は `trigger world_atlas set 99`（`dialog clear @s`）を呼び出す「閉じる」ボタン／`exit_action` を使用します。サブ画面および詳細画面では `exit_action`（`Esc` キー）を「戻る」に割り当て、誤ってゲーム画面へ落ちない操作導線としています。
+- **インライン `show_dialog` 埋め込み**:
+  - 各画面ビルダー（`ui/build_*.mcfunction`）が独立した完全な `minecraft:multi_action` Dialog Compound を `world_atlas:ui render` に構築します。
+  - バイオーム一覧・ディメンション一覧の各ボタンおよび Atlas Hub の 5 つの遷移先には事前構築した子ダイアログを `action: { type: "show_dialog", dialog: ... }` として埋め込みます。
+- **ホバーツールチップと 3列タブレイアウト**:
+  - 発見済みバイオーム・ディメンションボタンの `tooltip` に、NBT コピーで安全に格納した初発見者名と発見日数を表示し、詳細画面を開かなくても一覧上で確認可能としています。
+  - Overworld 一覧は `columns: 3`・`width: 105` のコンパクトな 3列レイアウトとし、先頭 3ボタンを `1/3`・`2/3`・`3/3` のタブ切替バーとして配置しています。
 
 ### 4.5 `L` キー進捗図鑑タブと O(1) サーバー同期
 - **2つの閲覧用進捗タブ**:
