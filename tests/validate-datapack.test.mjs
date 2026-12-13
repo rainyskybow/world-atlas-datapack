@@ -421,3 +421,127 @@ test('14. UI 関数内のコマンド行にマクロ展開エラーを起こす 
     });
   }
 });
+
+test('15. 全 mcfunction の /data コマンド構文（パス引数必須）およびマクロ呼び出し整合性を満たしていること', () => {
+  const fnFiles = walkFiles(DATA_DIR).filter((f) => f.endsWith('.mcfunction'));
+  const dataModifyStorageRe = /\bdata\s+modify\s+storage\s+([a-z0-9_.-]+:[a-z0-9_./-]+)\s+(\S+)/g;
+  const dataRemoveStorageRe = /\bdata\s+remove\s+storage\s+([a-z0-9_.-]+:[a-z0-9_./-]+)(?:\s+(\S+))?/g;
+  const dataMergeStorageRe = /\bdata\s+merge\s+storage\s+([a-z0-9_.-]+:[a-z0-9_./-]+)\s+(\S+)/g;
+  const macroCallRe = /\bfunction\s+world_atlas:([a-z0-9_./]+)\s+with\s+storage\b/g;
+  const modifyVerbs = new Set(['set', 'append', 'prepend', 'insert', 'merge']);
+
+  for (const file of fnFiles) {
+    const rel = path.relative(ROOT_DIR, file);
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) return;
+      const cmd = line.startsWith('$') ? line.slice(1) : line;
+
+      for (const m of cmd.matchAll(dataModifyStorageRe)) {
+        const pathToken = m[2];
+        assert.equal(
+          modifyVerbs.has(pathToken),
+          false,
+          `${rel}:${idx + 1}: data modify storage にパス引数が欠落しています (${m[0]})`,
+        );
+      }
+
+      for (const m of cmd.matchAll(dataRemoveStorageRe)) {
+        assert.ok(
+          m[2] && m[2].length > 0,
+          `${rel}:${idx + 1}: data remove storage にパス引数が欠落しています (${m[0]})`,
+        );
+      }
+
+      for (const m of cmd.matchAll(dataMergeStorageRe)) {
+        assert.equal(
+          m[2].startsWith('{'),
+          true,
+          `${rel}:${idx + 1}: data merge storage は NBT Compound ({...}) を直接指定する必要があります (${m[0]})`,
+        );
+      }
+
+      for (const m of cmd.matchAll(macroCallRe)) {
+        const targetFile = path.join(DATA_DIR, `world_atlas/function/${m[1]}.mcfunction`);
+        const targetContent = fs.readFileSync(targetFile, 'utf8');
+        const hasMacroLine = targetContent
+          .split('\n')
+          .some((tLine) => tLine.trim().startsWith('$'));
+        assert.equal(
+          hasMacroLine,
+          true,
+          `${rel}:${idx + 1}: 非マクロ関数 world_atlas:${m[1]} へ不要な with storage が渡されています`,
+        );
+      }
+    });
+  }
+
+  const initStorage = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/init_storage.mcfunction'), 'utf8');
+  assert.match(initStorage, /run data merge storage world_atlas:state \{/);
+
+  const resetFn = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/admin/reset.mcfunction'), 'utf8');
+  for (const key of ['initialized', 'sync_version', 'counts', 'biomes', 'dimensions', 'dimension_list']) {
+    assert.match(resetFn, new RegExp(`^data remove storage world_atlas:state ${key}$`, 'm'));
+  }
+});
+
+test('16. 全動的UIのクローズ統一・古いrender抑止・Hub既定値・初期ディメンション自動検知が実装されていること', () => {
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  const uiFiles = walkFiles(uiDir).filter((f) => f.endsWith('.mcfunction'));
+
+  // 全 open_*.mcfunction の初期化ガード・古い render クリア・安全表示ガードを検証
+  for (const file of uiFiles.filter((f) => path.basename(f).startsWith('open_'))) {
+    const rel = path.relative(ROOT_DIR, file);
+    const content = fs.readFileSync(file, 'utf8');
+    assert.match(content, /world_atlas:init_storage/, `${rel}: init_storage ガードが必要です`);
+    assert.match(content, /data remove storage world_atlas:ui render/, `${rel}: 古い render のクリアが必要です`);
+    if (content.includes('show_dialog_macro')) {
+      assert.match(
+        content,
+        /execute if data storage world_atlas:ui render run function world_atlas:ui\/show_dialog_macro/,
+        `${rel}: render 存在確認付きで show_dialog_macro を呼ぶ必要があります`,
+      );
+    }
+  }
+
+  // Hub の既定値初期化と open_biome_detail の親オブジェクト生成を検証
+  const openHub = fs.readFileSync(path.join(uiDir, 'open_hub.mcfunction'), 'utf8');
+  assert.match(
+    openHub,
+    /data modify storage world_atlas:ui hub set value \{total:0,overworld:0,the_nether:0,the_end:0,dimensions:0,ice_status:"未発見",ice_color:"gray"\}/,
+  );
+  const openBiomeDetail = fs.readFileSync(path.join(uiDir, 'open_biome_detail.mcfunction'), 'utf8');
+  assert.match(openBiomeDetail, /data modify storage world_atlas:ui render set value \{actions:\[\]\}/);
+
+  // 全動的 Dialog 画面の exit_action（閉じる: trigger 99）とサブ画面の戻る導線（trigger 1）を検証
+  for (const file of uiFiles) {
+    const base = path.basename(file);
+    const content = fs.readFileSync(file, 'utf8');
+    if (!content.includes('type:"minecraft:multi_action"')) continue;
+
+    assert.match(
+      content,
+      /exit_action:\{label:\{text:"閉じる",color:"white"\},width:160,action:\{type:"run_command",command:"trigger world_atlas set 99"\}\}/,
+      `${base}: すべての動的Dialogの exit_action は trigger world_atlas set 99（閉じる）である必要があります`,
+    );
+
+    if (base !== 'build_hub_shell_macro.mcfunction') {
+      assert.match(
+        content,
+        /command:"trigger world_atlas set 1"/,
+        `${base}: サブ画面にはトップ画面へ戻るボタン（trigger world_atlas set 1）が必要です`,
+      );
+    }
+  }
+
+  // 初期スポーン・リロード・一覧表示時のディメンション自動登録チェックを検証
+  for (const rel of [
+    'world_atlas/function/load.mcfunction',
+    'world_atlas/function/sync/player.mcfunction',
+    'world_atlas/function/ui/open_dimension_list.mcfunction',
+  ]) {
+    const content = fs.readFileSync(path.join(DATA_DIR, rel), 'utf8');
+    assert.match(content, /world_atlas:discover\/check_current_dimension/, `${rel}: 現在ディメンション検知が必要です`);
+  }
+});

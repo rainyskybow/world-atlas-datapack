@@ -1,4 +1,5 @@
 # バイオーム初発見の書き込みとサーバー全体通知・進捗同期マクロ
+scoreboard players set #calc world_atlas.tmp 0
 $execute store result score #calc world_atlas.tmp run data get storage world_atlas:state counts.$(dim_key)
 scoreboard players add #calc world_atlas.tmp 1
 $execute store result storage world_atlas:state counts.$(dim_key) int 1 run scoreboard players get #calc world_atlas.tmp

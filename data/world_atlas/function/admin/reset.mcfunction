@@ -1,5 +1,10 @@
 # 図鑑データと関連進捗をすべて初期化する管理者用関数
-data remove storage world_atlas:state
+data remove storage world_atlas:state initialized
+data remove storage world_atlas:state sync_version
+data remove storage world_atlas:state counts
+data remove storage world_atlas:state biomes
+data remove storage world_atlas:state dimensions
+data remove storage world_atlas:state dimension_list
 advancement revoke @a only world_atlas:discover/dimension_changed
 advancement revoke @a only world_atlas:atlas_264/ice_caves
 advancement revoke @a only world_atlas:discover/biome/plains
