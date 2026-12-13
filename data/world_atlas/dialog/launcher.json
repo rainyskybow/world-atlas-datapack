@@ -12,9 +12,18 @@
   "body": [
     {
       "type": "minecraft:plain_message",
+      "width": 280,
       "contents": {
-        "text": "サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。\nチャットから /trigger world_atlas set 1 や Lキーの進捗タブでも閲覧できます。",
+        "text": "サーバー全員で発見状況を共有するディメンション・バイオーム図鑑です。",
         "color": "white"
+      }
+    },
+    {
+      "type": "minecraft:plain_message",
+      "width": 280,
+      "contents": {
+        "text": "チャットから /trigger world_atlas set 1 や Lキーの進捗タブでも閲覧できます。",
+        "color": "gray"
       }
     }
   ],
@@ -28,6 +37,11 @@
         "color": "green",
         "bold": true
       },
+      "tooltip": {
+        "text": "全体進捗・各ディメンション一覧へ移動します",
+        "color": "gray"
+      },
+      "width": 240,
       "action": {
         "type": "run_command",
         "command": "trigger world_atlas set 1"
@@ -39,6 +53,11 @@
         "color": "aqua",
         "bold": true
       },
+      "tooltip": {
+        "text": "26.4 新領域「氷の洞窟」の発見状況を直接確認します",
+        "color": "aqua"
+      },
+      "width": 240,
       "action": {
         "type": "run_command",
         "command": "trigger world_atlas set 2"
@@ -49,6 +68,11 @@
         "text": "発見済みディメンション一覧を開く",
         "color": "yellow"
       },
+      "tooltip": {
+        "text": "バニラ・将来の新ディメンション・カスタムディメンションを確認します",
+        "color": "yellow"
+      },
+      "width": 240,
       "action": {
         "type": "run_command",
         "command": "trigger world_atlas set 3"
@@ -59,6 +83,7 @@
     "label": {
       "text": "閉じる",
       "color": "white"
-    }
+    },
+    "width": 160
   }
 }

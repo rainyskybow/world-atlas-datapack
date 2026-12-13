@@ -275,16 +275,16 @@ test('9. 管理者向けフィードバック切替関数（send_command_feedbac
   assert.match(onContent, /\bgamerule\s+send_command_feedback\s+true\b/);
 });
 
-test('10. Hub・一覧画面から詳細画面への遷移に show_dialog インライン埋め込みが使われていること', () => {
+test('10. 一覧から詳細画面への遷移に show_dialog インライン埋め込みが使われ、Hub が軽量化されていること', () => {
   const hubOpen = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/open_hub.mcfunction'), 'utf8');
   const hubShell = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/build_hub_shell_macro.mcfunction'), 'utf8');
   const btnDisc = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/append_biome_btn_discovered.mcfunction'), 'utf8');
   const btnUndisc = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/append_biome_btn_undiscovered.mcfunction'), 'utf8');
   const dimBtn = fs.readFileSync(path.join(DATA_DIR, 'world_atlas/function/ui/build_dim_button_macro.mcfunction'), 'utf8');
 
-  assert.match(hubShell, /type:"show_dialog"/);
-  assert.match(hubOpen, /render\.actions\[0\]\.action\.dialog set from/);
-  assert.match(hubOpen, /render\.actions\[4\]\.action\.dialog set from/);
+  assert.match(hubOpen, /world_atlas:init_storage/);
+  assert.equal(/sub_ow_p1/.test(hubOpen), false, 'Hub に大規模サブダイアログを埋め込まないでください');
+  assert.match(hubShell, /trigger world_atlas set 10/);
 
   assert.match(btnDisc, /type:"show_dialog"/);
   assert.match(btnUndisc, /type:"show_dialog"/);
@@ -343,5 +343,81 @@ test('11. Lキー進捗図鑑タブ（atlas_264 / atlas）の構造・背景・�
       true,
       `sync/player.mcfunction に ${b.id} の同期処理がありません`,
     );
+  }
+});
+
+test('12. launcher はクライアント即時クローズ、動的Dialogは after_action none、dispatch は安全終了であること', () => {
+  const launcher = JSON.parse(
+    fs.readFileSync(path.join(DATA_DIR, 'world_atlas/dialog/launcher.json'), 'utf8'),
+  );
+  assert.equal(launcher.pause, false);
+  assert.equal(launcher.after_action, 'close');
+  assert.equal('action' in launcher.exit_action, false, 'launcher の exit_action に action を含めないでください');
+
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  const uiFiles = walkFiles(uiDir).filter((f) => f.endsWith('.mcfunction'));
+  for (const file of uiFiles) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(
+      /after_action\s*:\s*"close"/.test(content),
+      false,
+      `${path.relative(ROOT_DIR, file)}: 動的Dialogに after_action:"close" が残っています`,
+    );
+    if (content.includes('type:"minecraft:multi_action"')) {
+      assert.match(content, /pause:false/);
+      assert.match(content, /after_action:"none"/);
+    }
+  }
+
+  const dispatch = fs.readFileSync(path.join(uiDir, 'dispatch.mcfunction'), 'utf8');
+  assert.match(dispatch, /matches 99 run dialog clear @s/);
+  assert.equal(/#handled/.test(dispatch), false, '未定義値で open_hub を強制再表示しないでください');
+});
+
+test('13. ツールチップ・ボタン幅・Overworld 3列タブUIが正しく生成されていること', () => {
+  const launcher = JSON.parse(
+    fs.readFileSync(path.join(DATA_DIR, 'world_atlas/dialog/launcher.json'), 'utf8'),
+  );
+  for (const act of launcher.actions) {
+    assert.ok(act.tooltip, 'launcher のボタンには tooltip が必要です');
+    assert.ok(act.width >= 1 && act.width <= 1024, 'launcher のボタン width が不正です');
+  }
+
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  for (const rel of [
+    'build_hub_shell_macro.mcfunction',
+    'append_biome_btn_discovered.mcfunction',
+    'append_biome_btn_undiscovered.mcfunction',
+    'build_dim_button_macro.mcfunction',
+  ]) {
+    const content = fs.readFileSync(path.join(uiDir, rel), 'utf8');
+    assert.match(content, /tooltip:\{/, `${rel}: tooltip が設定されていません`);
+    assert.match(content, /width:/, `${rel}: width が設定されていません`);
+  }
+
+  for (const page of [1, 2, 3]) {
+    const content = fs.readFileSync(path.join(uiDir, `build_overworld_p${page}.mcfunction`), 'utf8');
+    assert.match(content, /columns:3\b/, `overworld_p${page}: 3列レイアウトである必要があります`);
+    assert.match(content, /1\/3 平原・森/, `overworld_p${page}: 1/3 タブがありません`);
+    assert.match(content, /2\/3 山岳・荒野/, `overworld_p${page}: 2/3 タブがありません`);
+    assert.match(content, /3\/3 海・洞窟/, `overworld_p${page}: 3/3 タブがありません`);
+  }
+});
+
+test('14. UI 関数内のコマンド行にマクロ展開エラーを起こす \\n が一切含まれないこと', () => {
+  const uiDir = path.join(DATA_DIR, 'world_atlas/function/ui');
+  const uiFiles = walkFiles(uiDir).filter((f) => f.endsWith('.mcfunction'));
+
+  for (const file of uiFiles) {
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) return;
+      assert.equal(
+        line.includes('\\n'),
+        false,
+        `${path.relative(ROOT_DIR, file)}:${idx + 1}: マクロ展開破綻の原因となる \\n が含まれています`,
+      );
+    });
   }
 });

@@ -157,7 +157,7 @@ world-atlas-datapack/
 
 ## 3. Trigger ID 設計（`world_atlas`）
 
-非 OP プレイヤーがすべての画面遷移を行えるよう、動的生成の起点およびページ切替・再読込ボタンは `/trigger world_atlas set <ID>`（権限レベル `0`）を使用します。なお、Hub から各メニューおよび各一覧から詳細画面への通常の遷移には `show_dialog` 埋め込みを用いるため、閲覧中に `/trigger` ログは発生しません。
+非 OP プレイヤーがすべての画面遷移を行えるよう、動的生成の起点・メニュー切替・再読込・明示的クローズは `/trigger world_atlas set <ID>`（権限レベル `0`）を使用します。各一覧から詳細画面への遷移には `show_dialog` 埋め込みを用いるため、詳細閲覧時に `/trigger` ログは発生しません。
 
 | ID 範囲 | 遷移先画面 |
 | :--- | :--- |
@@ -169,9 +169,10 @@ world-atlas-datapack/
 | `12` | Overworld バイオーム一覧 ページ 3/3（#41〜57） |
 | `20` | The Nether バイオーム一覧（全5種） |
 | `30` | The End バイオーム一覧（全5種） |
+| `99` | Dialog を明示的に閉じる（`dialog clear @s`） |
 | `101` 〜 `167` | 各バイオーム詳細画面（`100 + index`、全67種に対応） |
 | `201` 〜 `250` | 発見済みディメンション詳細画面（`dimension_list[ID - 201]` に対応） |
-| その他（未定義値） | 異常値フォールバックとして Atlas Hub（`1`）へ遷移 |
+| その他（未定義値） | 何もせず無視（誤ってメニューを再表示しない） |
 
 ---
 
@@ -188,10 +189,16 @@ world-atlas-datapack/
 ### 4.3 `/reload` 耐性と非破壊初期化
 - `init_storage.mcfunction` は `initialized` フラグを確認して既存の `counts` / `dimensions` / `dimension_list` を保護しつつ、個別バイオームキー単位で `execute unless data storage world_atlas:state biomes.<id>` を確認するため、将来バイオームを追加して `/reload` しても過去の発見記録が失われません。
 
-### 4.4 `show_dialog` インライン埋め込みによるトリガーログ削減
-- 各画面ビルダー（`ui/build_*.mcfunction`）が独立した完全な `minecraft:multi_action` Dialog Compound を `world_atlas:ui render` に構築します。
-- バイオーム一覧およびディメンション一覧の各項目ボタンには、事前構築した詳細画面 Compound を `action: { type: "show_dialog", dialog: ... }` として埋め込みます。
-- Atlas Hub 構築時にも 5 つの遷移先画面（26.4 特集枠、Overworld 1/3、Nether、End、発見済みディメンション一覧）をインラインの `show_dialog` として埋め込むため、通常閲覧では初回起動以外の `/trigger` ログが発生しません（Overworld ページ 2/3・3/3 切替や詳細からの「一覧へ戻る」のみ `/trigger` を使用）。
+### 4.4 マクロ改行禁止規約・ランチャー即時クローズ・`show_dialog` 遷移設計
+- **マクロ展開時の改行禁止ルール**:
+  - `$dialog show @s $(render)` でストレージ内の文字列を展開する際、文字列内に `\n`（LF 改行バイト）が含まれていると Minecraft の単一行コマンドパーサーが改行で破綻し、ダイアログが開かなくなる問題があります。
+  - そのため動的 UI ビルダー（`ui/*.mcfunction`）内のストレージ文字列には `\n` を一切含めず、複数行テキストは `body` 配列へ複数の `minecraft:plain_message` 要素を並べて表現し、ツールチップは ` | ` 区切りの単一行文字列として生成します。
+- **ランチャーの即時クローズとゲーム画面戻り防止**:
+  - ポーズ画面・クイックアクション用ランチャー（`launcher.json`）は `pause: false`・`after_action: "close"` とし、`exit_action` の `action` を省略することでサーバー通信なしにクライアント単体で即座に閉じられる構成とします。
+  - 一方、動的にサーバーから開く Dialog 画面（Hub・各一覧・詳細・26.4 特集）はすべて `pause: false` かつ `after_action: "none"` を採用し、次画面への切替時にゲーム画面へ戻らないシームレスな遷移を実現します（閉じる場合は `trigger world_atlas set 99` -> `dialog clear @s` を実行）。
+  - `dispatch.mcfunction` では未定義トリガー値による `open_hub` 強制フォールバックを撤廃し、閉じ操作や不正値で意図せずメニューが開き直らないようにします。
+- **Atlas Hub 軽量化とインライン `show_dialog` 埋め込み**:
+  - `open_hub.mcfunction` 自体は未初期化ガード付きの軽量な `trigger` 遷移（約 2KB）とし、各一覧画面（Overworld 1/3〜3/3・Nether・End・ディメンション一覧）から詳細画面への遷移にインライン `show_dialog` 埋め込みを採用することで、コマンド長過大を防ぎつつ詳細閲覧時の `/trigger` ログを抑えます。
 
 ### 4.5 `L` キー進捗図鑑タブと O(1) サーバー同期
 - **2つの閲覧用進捗タブ**:
