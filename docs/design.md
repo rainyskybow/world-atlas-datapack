@@ -148,9 +148,8 @@ world-atlas-datapack/
   - `dim_index`, `trigger_id`: 新規ディメンション登録時の連番インデックスおよびトリガー ID
   - `req`: バイオーム発見・詳細表示処理に渡すリクエスト構造体（`id`, `dim_key`, `dim_label`, `icon`, `badge`, `is_featured_264`, `back_trigger`）
 - `world_atlas:ui`:
-  - `render`: 完全な Dialog Compound（`type: "minecraft:multi_action"` を含む全フィールド）を保持し、`show_dialog_macro` に渡すほか、親画面ボタンの `action.dialog` へ埋め込む用途にも再利用する
-  - `sub_featured_264`, `sub_ow_p1`, `sub_nether`, `sub_end`, `sub_dims`: Hub 埋め込み用の事前構築済みサブダイアログ Compound
-  - `hub`: `show_hub_macro` 用の集計値および `ice_caves` 状態テキスト
+  - `render`: 完全な Dialog Compound（`type: "minecraft:multi_action"` を含む全フィールド）を保持し、`show_dialog_macro` に渡す（各 `open_*` 開始時に `data remove` でクリアし、古い画面の再表示を防止）
+  - `hub`: `build_hub_shell_macro` 用の集計値および `ice_caves` 状態テキスト（`open_hub` 実行時に必ず既定値 `0` / `"未発見"` を事前設定した上で永続値を上書き）
   - `tmp_btn`, `tmp_detail`, `tmp_dims`, `tmp_dim_detail`, `cur_dim`: ボタン・詳細画面・ディメンション一覧構築用の一時データ
 
 ---
@@ -180,22 +179,24 @@ world-atlas-datapack/
 
 ### 4.1 バイオーム・ディメンション検知
 - **バイオーム検知**: 全67種の隠し進捗（`display` なし）が `minecraft:location` トリガー（20 tick 毎のネイティブ評価）および 26.4 準拠 Predicate（`"type": "minecraft:location_check"`, `"predicate": {"biomes": "minecraft:<id>"}`）で判定し、`rewards.function` を発火します。
-- **ディメンション検知**: `world_atlas:discover/dimension_changed` が `minecraft:changed_dimension`（条件なし）で発火し、報酬関数内で毎回 `advancement revoke` を行ってから `entity @s Dimension` を取得します。さらに各バイオーム関数側でも現在ディメンションの未登録チェックを行うことで、初期スポーン地点（Overworld）も確実に記録します。
+- **ディメンション検知**: `world_atlas:discover/dimension_changed` が `minecraft:changed_dimension`（条件なし）で発火し、報酬関数内で毎回 `advancement revoke` を行ってから `entity @s Dimension` を取得します。さらに `load.mcfunction`・`sync/player.mcfunction`・`open_dimension_list.mcfunction` および各バイオーム検知関数でも現在ディメンションの未登録チェックを行うことで、初期スポーン地点（Overworld）や `/reload` 直後でも確実に記録します。
 
 ### 4.2 プレイヤー名取得とインジェクション対策
 - 一時的な `minecraft:item_display` をプレイヤー位置に召喚し、`loot replace entity ... container.0 loot world_atlas:player_head` で `minecraft:fill_player_head` を適用後、`item.components."minecraft:profile".name` を `world_atlas:tmp player_name` へコピーし、直後に `kill` で削除します。
 - Dialog 画面でプレイヤー名を表示する際は、生の文字列展開ではなく `data modify storage ... set from storage ...` によって NBT テキストコンポーネントの `text` フィールドへ格納し、親構造ごとマクロ展開することで SNBT 構文破壊・インジェクションを防止します。
 
 ### 4.3 `/reload` 耐性と非破壊初期化
-- `init_storage.mcfunction` は `initialized` フラグを確認して既存の `counts` / `dimensions` / `dimension_list` を保護しつつ、個別バイオームキー単位で `execute unless data storage world_atlas:state biomes.<id>` を確認するため、将来バイオームを追加して `/reload` しても過去の発見記録が失われません。
+- `init_storage.mcfunction` は `data merge storage world_atlas:state { ... }` を用いて未初期化時の初期構造を作成し、`counts`・`biomes`・`dimensions`・`dimension_list` の各トップレベルキーおよび個別バイオームキー単位で存在チェックを行うため、将来バイオームを追加して `/reload` しても過去の発見記録が失われません。
+- `admin/reset.mcfunction` でもパス引数必須の `/data remove storage` 規約に従い、全トップレベルキーを明示的に削除してから再初期化します。
 
-### 4.4 マクロ改行禁止規約・ランチャー即時クローズ・`show_dialog` 遷移設計
+### 4.4 マクロ改行禁止規約・全画面クローズ統一・`show_dialog` 遷移設計
 - **マクロ展開時の改行禁止ルール**:
   - `$dialog show @s $(render)` でストレージ内の文字列を展開する際、文字列内に `\n`（LF 改行バイト）が含まれていると Minecraft の単一行コマンドパーサーが改行で破綻し、ダイアログが開かなくなる問題があります。
   - そのため動的 UI ビルダー（`ui/*.mcfunction`）内のストレージ文字列には `\n` を一切含めず、複数行テキストは `body` 配列へ複数の `minecraft:plain_message` 要素を並べて表現し、ツールチップは ` | ` 区切りの単一行文字列として生成します。
-- **ランチャーの即時クローズとゲーム画面戻り防止**:
+- **ランチャー即時クローズ・全動的画面のクローズ統一と古い画面再表示防止**:
   - ポーズ画面・クイックアクション用ランチャー（`launcher.json`）は `pause: false`・`after_action: "close"` とし、`exit_action` の `action` を省略することでサーバー通信なしにクライアント単体で即座に閉じられる構成とします。
-  - 一方、動的にサーバーから開く Dialog 画面（Hub・各一覧・詳細・26.4 特集）はすべて `pause: false` かつ `after_action: "none"` を採用し、次画面への切替時にゲーム画面へ戻らないシームレスな遷移を実現します（閉じる場合は `trigger world_atlas set 99` -> `dialog clear @s` を実行）。
+  - 動的にサーバーから開く Dialog 画面（Hub・各一覧・詳細・26.4 特集）はすべて `pause: false` かつ `after_action: "none"` を採用し、次画面への切替時にゲーム画面へ戻らないシームレスな遷移を実現します。また全画面のフッター `exit_action`（`Esc` キー）を「閉じる」（`trigger world_atlas set 99` -> `dialog clear @s`）に統一し、各サブ画面内の `actions` に「トップ画面へ戻る」「一覧へ戻る」ボタンを配置することで、どの階層からでも確実に 1 回で終了できるようにします。
+  - すべての `open_*` 関数で `init_storage` ガードおよび `data remove storage world_atlas:ui render` による古い `render` のクリア、`execute if data storage world_atlas:ui render` による安全表示ガードを行い、`open_hub` ではマクロ引数へ既定値を事前設定することで、万一の欠損時にも古い画面が再表示され続けるループを完全に防ぎます。
   - `dispatch.mcfunction` では未定義トリガー値による `open_hub` 強制フォールバックを撤廃し、閉じ操作や不正値で意図せずメニューが開き直らないようにします。
 - **Atlas Hub 軽量化とインライン `show_dialog` 埋め込み**:
   - `open_hub.mcfunction` 自体は未初期化ガード付きの軽量な `trigger` 遷移（約 2KB）とし、各一覧画面（Overworld 1/3〜3/3・Nether・End・ディメンション一覧）から詳細画面への遷移にインライン `show_dialog` 埋め込みを採用することで、コマンド長過大を防ぎつつ詳細閲覧時の `/trigger` ログを抑えます。
