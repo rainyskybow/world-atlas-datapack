@@ -1,12 +1,16 @@
 # 永続ストレージ初期化（既存の発見記録は破壊しない）
-execute unless data storage world_atlas:state initialized run data modify storage world_atlas:state set value {initialized:1b,sync_version:1,counts:{total:0,overworld:0,the_nether:0,the_end:0,dimensions:0},biomes:{},dimensions:{},dimension_list:[]}
+execute unless data storage world_atlas:state initialized run data merge storage world_atlas:state {initialized:1b,sync_version:1,counts:{total:0,overworld:0,the_nether:0,the_end:0,dimensions:0},biomes:{},dimensions:{},dimension_list:[]}
 execute unless data storage world_atlas:state sync_version run data modify storage world_atlas:state sync_version set value 1
 execute store result score #server_ver world_atlas.tmp run data get storage world_atlas:state sync_version
+execute unless data storage world_atlas:state counts run data modify storage world_atlas:state counts set value {total:0,overworld:0,the_nether:0,the_end:0,dimensions:0}
 execute unless data storage world_atlas:state counts.total run data modify storage world_atlas:state counts.total set value 0
 execute unless data storage world_atlas:state counts.overworld run data modify storage world_atlas:state counts.overworld set value 0
 execute unless data storage world_atlas:state counts.the_nether run data modify storage world_atlas:state counts.the_nether set value 0
 execute unless data storage world_atlas:state counts.the_end run data modify storage world_atlas:state counts.the_end set value 0
 execute unless data storage world_atlas:state counts.dimensions run data modify storage world_atlas:state counts.dimensions set value 0
+execute unless data storage world_atlas:state biomes run data modify storage world_atlas:state biomes set value {}
+execute unless data storage world_atlas:state dimensions run data modify storage world_atlas:state dimensions set value {}
+execute unless data storage world_atlas:state dimension_list run data modify storage world_atlas:state dimension_list set value []
 execute unless data storage world_atlas:state biomes.plains run data modify storage world_atlas:state biomes.plains set value {discovered:0b,discoverer:"",day:0}
 execute unless data storage world_atlas:state biomes.sunflower_plains run data modify storage world_atlas:state biomes.sunflower_plains set value {discovered:0b,discoverer:"",day:0}
 execute unless data storage world_atlas:state biomes.snowy_plains run data modify storage world_atlas:state biomes.snowy_plains set value {discovered:0b,discoverer:"",day:0}

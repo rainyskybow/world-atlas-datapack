@@ -1,4 +1,5 @@
 # プレイヤー単位で Lキー進捗図鑑の解放状態をサーバー共有状態と同期する
+function world_atlas:discover/check_current_dimension
 execute if data storage world_atlas:state biomes.ice_caves{discovered:1b} run advancement grant @s only world_atlas:atlas_264/ice_caves
 execute unless data storage world_atlas:state biomes.ice_caves{discovered:1b} run advancement revoke @s only world_atlas:atlas_264/ice_caves
 execute if data storage world_atlas:state biomes.plains{discovered:1b} run advancement grant @s only world_atlas:atlas/biome/plains
